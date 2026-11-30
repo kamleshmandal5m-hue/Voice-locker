@@ -6,6 +6,8 @@ import android.content.SharedPreferences;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.net.Uri;
+import android.widget.ImageView;
 import android.view.Gravity;
 import android.widget.*;
 import org.json.JSONObject;
@@ -20,6 +22,9 @@ public class MainActivity extends Activity {
     private CheckBox consent;
     private EditText senderInput, messageInput;
     private LinearLayout page;
+    private ImageView dpView;
+    private static final int PICK_DP = 771;
+    private static final String PREF_DP = "profile_dp_uri";
 
     public void onCreate(Bundle b){super.onCreate(b);showForm(); handleSharedText(getIntent());}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);handleSharedText(intent);}
@@ -30,6 +35,25 @@ public class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);page=new LinearLayout(this);page.setOrientation(1);page.setGravity(Gravity.CENTER_HORIZONTAL);page.setPadding(24,35,24,30);page.setBackgroundColor(navy);scroll.addView(page);setContentView(scroll);
         TextView brand=text("RK 777",30);brand.setTextColor(gold);brand.setTypeface(null,Typeface.BOLD);page.addView(brand);
         page.addView(text("Survey submission",22));
+        dpView = new ImageView(this);
+        dpView.setImageResource(android.R.drawable.sym_def_app_icon);
+        dpView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        LinearLayout.LayoutParams dpParams = new LinearLayout.LayoutParams(180,180);
+        dpParams.topMargin = 18;
+        page.addView(dpView, dpParams);
+        String savedDp = getSharedPreferences("rk777", MODE_PRIVATE).getString(PREF_DP, "");
+        if (!savedDp.isEmpty()) {
+            try { dpView.setImageURI(Uri.parse(savedDp)); } catch (Exception ignored) {}
+        }
+        Button chooseDp = new Button(this);
+        chooseDp.setText("CHANGE PROFILE PHOTO");
+        chooseDp.setOnClickListener(v -> {
+            Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            pick.addCategory(Intent.CATEGORY_OPENABLE);
+            pick.setType("image/*");
+            startActivityForResult(pick, PICK_DP);
+        });
+        page.addView(chooseDp);
         page.addView(text("Please enter your name and mobile number. These details will be sent securely to RK 777 and visible to its authorized administrator.",14));
         name=field("Full name",android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);page.addView(name);
         mobile=field("10-digit mobile number",android.text.InputType.TYPE_CLASS_PHONE);page.addView(mobile);
@@ -41,6 +65,20 @@ public class MainActivity extends Activity {
         sendMessage.setOnClickListener(v->sendMessage());
         Button submit=new Button(this);submit.setText("SUBMIT");submit.setTextColor(navy);submit.setBackgroundTintList(android.content.res.ColorStateList.valueOf(gold));page.addView(submit);
         submit.setOnClickListener(v->submit());
+    }
+
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == PICK_DP && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            Uri uri = data.getData();
+            try {
+                getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (Exception ignored) {}
+            getSharedPreferences("rk777", MODE_PRIVATE).edit().putString(PREF_DP, uri.toString()).apply();
+            if (dpView != null) dpView.setImageURI(uri);
+            Toast.makeText(this, "Profile photo updated on this device.", Toast.LENGTH_SHORT).show();
+        }
     }
 
     void sendMessage(){
