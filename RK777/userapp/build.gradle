@@ -4,3 +4,7 @@ android {
     compileSdk 35
     defaultConfig { applicationId 'com.rk777.user'; minSdk 23; targetSdk 35; versionCode 1; versionName '1.0' }
 }
+
+dependencies {
+    implementation 'com.google.android.gms:play-services-auth-api-phone:18.2.0'
+}
