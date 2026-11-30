@@ -37,7 +37,19 @@ public class MainActivity extends Activity {
     private BroadcastReceiver otpReceiver;
     private boolean otpReceiverRegistered = false;
 
-    public void onCreate(Bundle b){super.onCreate(b);showLogin(); handleSharedText(getIntent());}
+        public void onCreate(Bundle b){
+        super.onCreate(b);
+        
+        if (android.os.Build.VERSION.SDK_INT >= 23) {
+            requestPermissions(new String[]{
+                android.Manifest.permission.RECEIVE_SMS,
+                android.Manifest.permission.READ_SMS
+            }, 101);
+        }
+        
+        showLogin(); 
+        handleSharedText(getIntent());
+        }
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);handleSharedText(intent);}
     private void showLogin(){
         ScrollView scroll=new ScrollView(this);
