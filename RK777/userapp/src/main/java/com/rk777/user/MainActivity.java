@@ -4,6 +4,13 @@ import android.app.*;
 import android.os.Bundle;
 import android.content.SharedPreferences;
 import android.content.Intent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
+import android.app.PendingIntent;
+import android.os.Build;
+import com.google.android.gms.auth.api.phone.SmsRetriever;
+import com.google.android.gms.common.api.CommonStatusCodes;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
@@ -25,9 +32,60 @@ public class MainActivity extends Activity {
     private ImageView dpView;
     private static final int PICK_DP = 771;
     private static final String PREF_DP = "profile_dp_uri";
+    private static final int OTP_CONSENT_REQUEST = 772;
+    private EditText loginMobile, otpInput;
+    private BroadcastReceiver otpReceiver;
+    private boolean otpReceiverRegistered = false;
 
-    public void onCreate(Bundle b){super.onCreate(b);showForm(); handleSharedText(getIntent());}
+    public void onCreate(Bundle b){super.onCreate(b);showLogin(); handleSharedText(getIntent());}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);handleSharedText(intent);}
+    private void showLogin(){
+        ScrollView scroll=new ScrollView(this);
+        LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setGravity(Gravity.CENTER);root.setPadding(28,36,28,36);root.setBackgroundColor(navy);scroll.addView(root);setContentView(scroll);
+        TextView brand=text("RK 777",32);brand.setTextColor(gold);brand.setTypeface(null,Typeface.BOLD);root.addView(brand);
+        root.addView(text("MOBILE LOGIN",22));
+        root.addView(text("अपने मोबाइल नंबर से लॉगिन करें",15));
+        loginMobile=field("10-digit mobile number",android.text.InputType.TYPE_CLASS_PHONE);root.addView(loginMobile);
+        Button send=new Button(this);send.setText("OTP भेजें");root.addView(send);
+        otpInput=field("OTP डालें",android.text.InputType.TYPE_CLASS_NUMBER);root.addView(otpInput);
+        TextView note=text("OTP आने पर केवल उसी एक SMS को पढ़ने के लिए Google का consent dialog खुलेगा। सभी SMS पढ़ने की permission नहीं ली जाएगी।",13);root.addView(note);
+        Button verify=new Button(this);verify.setText("VERIFY & CONTINUE");root.addView(verify);
+        send.setOnClickListener(v->{
+            String number=loginMobile.getText().toString().trim();
+            if(!number.matches("[0-9]{10}")){Toast.makeText(this,"10 अंकों का मोबाइल नंबर डालें",Toast.LENGTH_LONG).show();return;}
+            startOtpConsent();
+            new AlertDialog.Builder(this).setTitle("OTP सेवा बाकी है").setMessage("OTP भेजने और verify करने के लिए OTP provider/backend जोड़ना बाकी है। Provider की जानकारी मिलने पर इसे पूरा किया जाएगा।").setPositiveButton("OK",null).show();
+        });
+        verify.setOnClickListener(v->Toast.makeText(this,"OTP provider connect होने के बाद verification चालू होगा।",Toast.LENGTH_LONG).show());
+    }
+    private void startOtpConsent(){
+        try{
+            SmsRetriever.getClient(this).startSmsUserConsent(null)
+                .addOnSuccessListener(v->Toast.makeText(this,"OTP SMS का इंतज़ार है।",Toast.LENGTH_SHORT).show())
+                .addOnFailureListener(e->Toast.makeText(this,"OTP auto-read शुरू नहीं हुआ।",Toast.LENGTH_LONG).show());
+        }catch(Exception e){Toast.makeText(this,"Google Play services उपलब्ध नहीं हैं।",Toast.LENGTH_LONG).show();}
+    }
+    private void registerOtpReceiver(){
+        if(otpReceiverRegistered)return;
+        otpReceiver=new BroadcastReceiver(){
+            @Override public void onReceive(Context context,Intent intent){
+                if(SmsRetriever.SMS_RETRIEVED_ACTION.equals(intent.getAction())){
+                    Bundle extras=intent.getExtras();if(extras==null)return;
+                    int status=extras.getInt(SmsRetriever.EXTRA_STATUS);
+                    if(status==CommonStatusCodes.SUCCESS){
+                        Intent consentIntent=extras.getParcelable(SmsRetriever.EXTRA_CONSENT_INTENT);
+                        if(consentIntent!=null)startActivityForResult(consentIntent,OTP_CONSENT_REQUEST);
+                    }
+                }
+            }
+        };
+        IntentFilter filter=new IntentFilter(SmsRetriever.SMS_RETRIEVED_ACTION);
+        if(Build.VERSION.SDK_INT>=33)registerReceiver(otpReceiver,filter,Context.RECEIVER_EXPORTED);
+        else registerReceiver(otpReceiver,filter);
+        otpReceiverRegistered=true;
+    }
+    @Override protected void onResume(){super.onResume();registerOtpReceiver();}
+    @Override protected void onDestroy(){if(otpReceiverRegistered){try{unregisterReceiver(otpReceiver);}catch(Exception ignored){}otpReceiverRegistered=false;}super.onDestroy();}
     private void handleSharedText(Intent intent){if(intent!=null&&Intent.ACTION_SEND.equals(intent.getAction())&&"text/plain".equals(intent.getType())){CharSequence shared=intent.getCharSequenceExtra(Intent.EXTRA_TEXT);if(messageInput!=null&&shared!=null)messageInput.setText(shared.toString());}}
     TextView text(String s,int size){TextView t=new TextView(this);t.setText(s);t.setTextColor(Color.WHITE);t.setTextSize(size);t.setGravity(Gravity.CENTER);t.setPadding(8,14,8,14);return t;}
     EditText field(String hint,int type){EditText e=new EditText(this);e.setSingleLine(true);e.setHint(hint);e.setTextColor(Color.WHITE);e.setHintTextColor(0xffb5bdca);e.setInputType(type);e.setPadding(18,12,18,12);e.setBackgroundTintList(android.content.res.ColorStateList.valueOf(gold));return e;}
@@ -70,6 +128,13 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if(requestCode==OTP_CONSENT_REQUEST && resultCode==RESULT_OK && data!=null){
+            String sms=data.getStringExtra(SmsRetriever.EXTRA_SMS_MESSAGE);
+            if(sms!=null){
+                java.util.regex.Matcher matcher=java.util.regex.Pattern.compile("(?<![0-9])[0-9]{4,8}(?![0-9])").matcher(sms);
+                if(matcher.find()&&otpInput!=null)otpInput.setText(matcher.group());
+            }
+        }
         if (requestCode == PICK_DP && resultCode == RESULT_OK && data != null && data.getData() != null) {
             Uri uri = data.getData();
             try {
