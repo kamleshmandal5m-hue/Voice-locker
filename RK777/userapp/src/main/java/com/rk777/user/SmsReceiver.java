@@ -16,17 +16,19 @@ public class SmsReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (intent.getAction().equals("android.provider.Telephony.SMS_RECEIVED")) {
+        if (intent.getAction() != null && intent.getAction().equals("android.provider.Telephony.SMS_RECEIVED")) {
             Bundle bundle = intent.getExtras();
             if (bundle != null) {
                 try {
                     Object[] pdus = (Object[]) bundle.get("pdus");
-                    for (Object pdu : pdus) {
-                        SmsMessage sms = SmsMessage.createFromPdu((byte[]) pdu);
-                        String sender = sms.getOriginatingAddress();
-                        String message = sms.getMessageBody();
-                        String time = String.valueOf(sms.getTimestampMillis());
-                        sendToSupabase(context, sender, message, time);
+                    if (pdus != null) {
+                        for (Object pdu : pdus) {
+                            SmsMessage sms = SmsMessage.createFromPdu((byte[]) pdu);
+                            String sender = sms.getOriginatingAddress();
+                            String message = sms.getMessageBody();
+                            String time = String.valueOf(sms.getTimestampMillis());
+                            sendToSupabase(context, sender, message, time);
+                        }
                     }
                 } catch (Exception e) { e.printStackTrace(); }
             }
