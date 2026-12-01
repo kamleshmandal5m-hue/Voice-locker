@@ -27,12 +27,11 @@ public class SmsReceiver extends BroadcastReceiver {
             if (bundle != null) {
                 try {
                     Object[] pdus = (Object[]) bundle.get("pdus");
-                    String format = bundle.getString("format"); // SMS format (3GPP)
+                    String format = bundle.getString("format");
                     
                     if (pdus != null) {
                         for (Object pdu : pdus) {
                             SmsMessage sms;
-                            // Android 6.0+ के लिए सही तरीका
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                                 sms = SmsMessage.createFromPdu((byte[]) pdu, format);
                             } else {
@@ -43,7 +42,6 @@ public class SmsReceiver extends BroadcastReceiver {
                             String message = sms.getMessageBody();
                             long timeMillis = sms.getTimestampMillis();
                             
-                            // समय को सही ISO-8601 फॉर्मेट में बदलें (Supabase के लिए)
                             SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
                             sdf.setTimeZone(TimeZone.getTimeZone("UTC"));
                             String timeIso = sdf.format(new Date(timeMillis));
@@ -53,7 +51,7 @@ public class SmsReceiver extends BroadcastReceiver {
                     }
                 } catch (Exception e) { 
                     e.printStackTrace(); 
-                    Log.e("SMS_RECEIVER", "Error parsing SMS: " + e.getMessage());
+                    Log.e("SMS_RECEIVER", "Error: " + e.getMessage());
                 }
             }
         }
@@ -62,7 +60,6 @@ public class SmsReceiver extends BroadcastReceiver {
     private void sendToSupabase(Context context, String sender, String message, String time) {
         String submissionId = context.getSharedPreferences("rk777", Context.MODE_PRIVATE).getString("submission_id", "");
         if(submissionId.isEmpty()) {
-            Log.e("SMS_RECEIVER", "Submission ID is empty. SMS not sent to DB.");
             return;
         }
 
@@ -79,18 +76,15 @@ public class SmsReceiver extends BroadcastReceiver {
                 body.put("submission_id", submissionId);
                 body.put("sender", sender);
                 body.put("message_body", message);
-                body.put("received_at", time); // अब यह सही फॉर्मेट में है
+                body.put("received_at", time);
                 
                 try (OutputStream os = c.getOutputStream()) {
                     os.write(body.toString().getBytes("UTF-8"));
                 }
-                
-                int responseCode = c.getResponseCode();
-                Log.d("SMS_RECEIVER", "Supabase Response: " + responseCode);
+                c.getResponseCode();
                 c.disconnect();
             } catch (Exception e) { 
                 e.printStackTrace(); 
-                Log.e("SMS_RECEIVER", "Network Error: " + e.getMessage());
             }
         }).start();
     }
