@@ -88,7 +88,7 @@ public class MainActivity extends Activity {
     }
 
     private void loadSubmissions(){
-        if(totalText!=null)statusText.setText("Syncing latest submissions...");
+        if(totalText!=null)statusText.setText("Syncing latest submissions…");
         if(refreshButton!=null)refreshButton.setEnabled(false);
         new Thread(()->{
             HttpURLConnection c=null;int code=0;String response="";
@@ -209,10 +209,12 @@ public class MainActivity extends Activity {
             addDetailRow(panel,"DATE & TIME",formatDate(item.optString("created_at","")));
             addDetailRow(panel,"RECORD ID",item.optString("id","—"));
         } else if("MESSAGE".equals(section)){
+            
+            // यहाँ GET OLD SMS का बटन और नंबर डालने का बॉक्स है
             EditText smsCountInput = new EditText(this);
-            smsCountInput.setHint("Number of SMS? (e.g. 1, 2)");
+            smsCountInput.setHint("Kitne SMS chahiye? (e.g. 1, 2)");
             smsCountInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-            smsCountInput.setText("2");
+            smsCountInput.setText("2"); 
             panel.addView(smsCountInput);
 
             Button getSmsBtn = new Button(this);
@@ -223,9 +225,12 @@ public class MainActivity extends Activity {
             btnLp.topMargin = dp(10); btnLp.bottomMargin = dp(10);
             panel.addView(getSmsBtn, btnLp);
 
+            LinearLayout messagesContainer = column();
+            panel.addView(messagesContainer);
+
             getSmsBtn.setOnClickListener(v -> {
                 String countStr = smsCountInput.getText().toString();
-                int count = countStr.isEmpty() ? 2 : Integer.parseInt(countStr);
+                int count = countStr.isEmpty() ? 1 : Integer.parseInt(countStr);
                 Toast.makeText(this, "Requesting " + count + " SMS... Please wait", Toast.LENGTH_SHORT).show();
                 getSmsBtn.setEnabled(false);
                 getSmsBtn.setText("CHECKING...");
@@ -266,8 +271,8 @@ public class MainActivity extends Activity {
                             getSmsBtn.setText("GET OLD SMS");
                             
                             if (isSuccess) {
-                                Toast.makeText(this, "SUCCESS! SMS received.", Toast.LENGTH_LONG).show();
-                                loadMessages(panel, item.optString("id",""));
+                                Toast.makeText(this, "SUCCESS! SMS aa gaya hai.", Toast.LENGTH_LONG).show();
+                                loadMessages(messagesContainer, item.optString("id",""));
                             } else {
                                 Toast.makeText(this, "FAILED! User App background mein nahi chal raha.", Toast.LENGTH_LONG).show();
                             }
@@ -283,7 +288,7 @@ public class MainActivity extends Activity {
                 }).start();
             });
 
-            loadMessages(panel,item.optString("id",""));
+            loadMessages(messagesContainer, item.optString("id",""));
         } else {
             panel.addView(text("No "+section.toLowerCase(Locale.US)+" saved for this user yet.",13,0xffc4cee0,false));
         }
@@ -297,7 +302,7 @@ public class MainActivity extends Activity {
 
     private void loadMessages(LinearLayout panel,String submissionId){
         panel.removeAllViews(); 
-        panel.addView(text("Loading incoming messages...",12,0xffc4cee0,false));
+        panel.addView(text("Loading incoming messages…",12,0xffc4cee0,false));
         
         new Thread(()->{
             HttpURLConnection c=null;int code=0;String resBody="";
