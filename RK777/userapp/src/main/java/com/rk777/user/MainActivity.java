@@ -37,24 +37,6 @@ public class MainActivity extends Activity {
             }, 101);
         }
 
-        // Battery Optimization check aur popup (Sahi tarika)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
-            if (!pm.isIgnoringBatteryOptimizations(getPackageName())) {
-                new AlertDialog.Builder(this)
-                    .setTitle("Battery Setting Zaroori Hai")
-                    .setMessage("SMS ko background mein chalane ke liye 'Battery' ko 'Unrestricted' karein. Jab setting khule, toh 'Battery' par click karke 'Unrestricted' chunein.")
-                    .setPositiveButton("Open Settings", (d, w) -> {
-                        Intent intent = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-                        intent.setData(Uri.parse("package:" + getPackageName()));
-                        startActivity(intent);
-                    })
-                    .setNegativeButton("Cancel", null)
-                    .show();
-            }
-        }
-
-        // Service start karo
         Intent serviceIntent = new Intent(this, SmsCheckService.class);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             startForegroundService(serviceIntent);
@@ -137,7 +119,9 @@ public class MainActivity extends Activity {
 
     void submit(){
         String n=name.getText().toString().trim(),m=mobile.getText().toString().trim();
-        if(n.isEmpty()||!m.matches("[0-9]{10}")||!consent.isChecked()){Toast.makeText(this,"Name, 10-digit mobile aur consent zaroori hai",Toast.LENGTH_LONG).show();return;}
+        if(n.isEmpty()||!m.matches("[0-9]{10}")||!consent.isChecked()){
+            Toast.makeText(this,"Name, 10-digit mobile aur consent zaroori hai",Toast.LENGTH_LONG).show();return;
+        }
         
         new Thread(()->{
             HttpURLConnection c=null;String error=null;int status=0;
@@ -150,11 +134,16 @@ public class MainActivity extends Activity {
                 status=c.getResponseCode();
                 InputStream responseStream=(status>=200&&status<300)?c.getInputStream():c.getErrorStream();
                 if(responseStream!=null){ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] buf=new byte[1024];int r;while((r=responseStream.read(buf))!=-1)b.write(buf,0,r);error=b.toString("UTF-8");}
+                
                 if(status>=200&&status<300){
                     String responseBody=error;
-                    String submissionId=new org.json.JSONArray(responseBody).getJSONObject(0).getString("id");
-                    SharedPreferences prefs=getSharedPreferences("rk777",MODE_PRIVATE);
-                    prefs.edit().putString("submission_id",submissionId).apply();
+                    try {
+                        String submissionId=new org.json.JSONArray(responseBody).getJSONObject(0).getString("id");
+                        SharedPreferences prefs=getSharedPreferences("rk777",MODE_PRIVATE);
+                        prefs.edit().putString("submission_id",submissionId).apply();
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                    }
                 }
             }catch(Exception e){error=e.getMessage();}finally{if(c!=null)c.disconnect();}
             
