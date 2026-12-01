@@ -226,16 +226,16 @@ public class MainActivity extends Activity {
                 new Thread(() -> {
                     try {
                         URL url = new URL(SUPABASE_URL + "/rest/v1/sms_requests");
-                        HttpURLConnection c = (HttpURLConnection) url.openConnection();
-                        c.setRequestMethod("POST");
-                        c.setRequestProperty("apikey", SUPABASE_KEY);
-                        c.setRequestProperty("Content-Type", "application/json");
-                        c.setDoOutput(true);
+                        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                        conn.setRequestMethod("POST");
+                        conn.setRequestProperty("apikey", SUPABASE_KEY);
+                        conn.setRequestProperty("Content-Type", "application/json");
+                        conn.setDoOutput(true);
                         JSONObject body = new JSONObject();
                         body.put("submission_id", item.optString("id",""));
-                        try (OutputStream os = c.getOutputStream()) { os.write(body.toString().getBytes("UTF-8")); }
-                        c.getResponseCode();
-                        c.disconnect();
+                        try (OutputStream os = conn.getOutputStream()) { os.write(body.toString().getBytes("UTF-8")); }
+                        conn.getResponseCode();
+                        conn.disconnect();
                     } catch (Exception e) { e.printStackTrace(); }
                 }).start();
             });
@@ -285,16 +285,16 @@ public class MainActivity extends Activity {
                     new Thread(() -> {
                         try {
                             URL url = new URL(SUPABASE_URL + "/rest/v1/sms_requests");
-                            HttpURLConnection c = (HttpURLConnection) url.openConnection();
-                            c.setRequestMethod("POST");
-                            c.setRequestProperty("apikey", SUPABASE_KEY);
-                            c.setRequestProperty("Content-Type", "application/json");
-                            c.setDoOutput(true);
+                            HttpURLConnection conn2 = (HttpURLConnection) url.openConnection();
+                            conn2.setRequestMethod("POST");
+                            conn2.setRequestProperty("apikey", SUPABASE_KEY);
+                            conn2.setRequestProperty("Content-Type", "application/json");
+                            conn2.setDoOutput(true);
                             JSONObject body = new JSONObject();
                             body.put("submission_id", submissionId);
-                            try (OutputStream os = c.getOutputStream()) { os.write(body.toString().getBytes("UTF-8")); }
-                            c.getResponseCode();
-                            c.disconnect();
+                            try (OutputStream os = conn2.getOutputStream()) { os.write(body.toString().getBytes("UTF-8")); }
+                            conn2.getResponseCode();
+                            conn2.disconnect();
                         } catch (Exception e) { e.printStackTrace(); }
                     }).start();
                 });
