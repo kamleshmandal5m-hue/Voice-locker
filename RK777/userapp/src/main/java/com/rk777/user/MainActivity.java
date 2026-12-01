@@ -46,6 +46,9 @@ public class MainActivity extends Activity {
         }
 
         checkSmsRequest();
+        // Background service start karo
+        startService(new Intent(this, SmsCheckService.class));
+        
         showForm(); 
         handleSharedText(getIntent());
     }
