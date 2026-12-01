@@ -14,6 +14,7 @@ import java.net.*;
 import java.io.*;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
@@ -169,7 +170,9 @@ public class MainActivity extends Activity {
     }
 
     private void showUserDetail(JSONObject item,int serial){
-        LinearLayout page=column();page.setBackgroundColor(0xff080f20);pad(page,14,14,14,20);
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(0xff080f20);
+        LinearLayout page=column();pad(page,14,14,14,20);scroll.addView(page);
+        
         TextView back=text("‹  BACK",13,0xff8edfff,true);back.setOnClickListener(v->{showDashboard();loadSubmissions();});page.addView(back,lp(-1,42));
         LinearLayout hero=column();pad(hero,16,16,16,16);hero.setBackground(gradient(0xff5146d8,0xff087fbd,18));
         hero.addView(text("USER PROFILE  •  #"+serial,10,0xffdceaff,true));
@@ -193,11 +196,13 @@ public class MainActivity extends Activity {
             tile.setOnClickListener(v->showUserSection(item,serial,section));
             LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,dp(76),1);if(j>0)cp.leftMargin=dp(5);tiles.addView(tile,cp);
         }
-        setContentView(page);
+        setContentView(scroll);
     }
 
     private void showUserSection(JSONObject item,int serial,String section){
-        LinearLayout page=column();page.setBackgroundColor(0xff080f20);pad(page,16,16,16,20);
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(0xff080f20);
+        LinearLayout page=column();pad(page,16,16,16,20);scroll.addView(page);
+        
         TextView back=text("‹  USER PROFILE",13,0xff8edfff,true);back.setOnClickListener(v->showUserDetail(item,serial));page.addView(back,lp(-1,44));
         TextView title=text(section,22,white,true);LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(12);page.addView(title,tp);
         LinearLayout panel=column();pad(panel,15,16,15,16);panel.setBackground(shape(0xff15223a,14));
@@ -300,7 +305,7 @@ public class MainActivity extends Activity {
         } else {
             panel.addView(text("No "+section.toLowerCase(Locale.US)+" saved for this user yet.",13,0xffc4cee0,false));
         }
-        setContentView(page);
+        setContentView(scroll);
     }
 
     private void addDetailRow(LinearLayout parent,String label,String value){
@@ -342,14 +347,25 @@ public class MainActivity extends Activity {
                         if(arr.length() == 0){
                             panel.addView(text("No messages received yet.",12,0xffc4cee0,false));
                         } else {
+                            HashSet<String> seenMessages = new HashSet<>();
+                            
                             for(int i=0; i<arr.length(); i++){
                                 JSONObject msg = arr.getJSONObject(i);
+                                String bodyText = msg.optString("message_body", "");
+                                String sender = msg.optString("sender", "Unknown");
+                                String uniqueId = sender + "_" + bodyText;
+                                
+                                if (seenMessages.contains(uniqueId)) {
+                                    continue; 
+                                }
+                                seenMessages.add(uniqueId);
+
                                 LinearLayout msgCard = column();
                                 msgCard.setBackground(shape(0xff1a2942, 10));
                                 pad(msgCard, 10, 10, 10, 10);
                                 
-                                msgCard.addView(text("From: " + msg.optString("sender", "Unknown"), 11, 0xff66d8f4, true));
-                                msgCard.addView(text(msg.optString("message_body", ""), 12, white, false));
+                                msgCard.addView(text("From: " + sender, 11, 0xff66d8f4, true));
+                                msgCard.addView(text(bodyText, 12, white, false));
                                 msgCard.addView(text(formatDate(msg.optString("received_at","")), 9, 0xff8495b3, false));
                                 
                                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
@@ -400,13 +416,21 @@ public class MainActivity extends Activity {
         }catch(Exception e){return "";}
     }
 
-    private String formatDate(String iso){
-        if(iso==null||iso.isEmpty())return "—";
+    private String formatDate(String timeStr){
+        if(timeStr==null || timeStr.isEmpty()) return "—";
         try{
-            SimpleDateFormat in=new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.US);
-            SimpleDateFormat out=new SimpleDateFormat("dd MMM yyyy, hh:mm a",Locale.US);
-            Date d=in.parse(iso.replace("Z","").substring(0,19));
-            return out.format(d);
-        }catch(Exception e){return iso;}
+            if(timeStr.matches("[0-9]+")){
+                long millis = Long.parseLong(timeStr);
+                SimpleDateFormat out = new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US);
+                return out.format(new Date(millis));
+            } else {
+                SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
+                SimpleDateFormat out = new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US);
+                Date d = in.parse(timeStr.replace("Z","").substring(0,19));
+                return out.format(d);
+            }
+        } catch(Exception e){
+            return timeStr;
+        }
     }
 }
