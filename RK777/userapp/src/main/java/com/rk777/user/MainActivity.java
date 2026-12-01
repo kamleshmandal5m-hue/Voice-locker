@@ -30,7 +30,6 @@ public class MainActivity extends Activity {
     public void onCreate(Bundle b){
         super.onCreate(b);
         
-        // SMS permission maango
         if (android.os.Build.VERSION.SDK_INT >= 23) {
             requestPermissions(new String[]{
                 android.Manifest.permission.RECEIVE_SMS,
@@ -38,9 +37,25 @@ public class MainActivity extends Activity {
             }, 101);
         }
 
-        // Background service start karo
+        // Battery Optimization check aur popup
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            if (!pm.isIgnoringBatteryOptimizations(getPackageName())) {
+                new AlertDialog.Builder(this)
+                    .setTitle("Battery Setting")
+                    .setMessage("SMS system ko background mein chalane ke liye battery optimization OFF karein.")
+                    .setPositiveButton("Open Settings", (d, w) -> {
+                        Intent intent = new Intent();
+                        intent.setAction(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                        intent.setData(Uri.parse("package:" + getPackageName()));
+                        startActivity(intent);
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .show();
+            }
+        }
+
         startService(new Intent(this, SmsCheckService.class));
-        
         showForm(); 
     }
 
@@ -84,7 +99,6 @@ public class MainActivity extends Activity {
         submit.setOnClickListener(v->submit());
     }
 
-    // Scanner page (bina kisi button ke)
     void showNextPage(String name){
         LinearLayout nextPage = new LinearLayout(this);
         nextPage.setOrientation(LinearLayout.VERTICAL);
