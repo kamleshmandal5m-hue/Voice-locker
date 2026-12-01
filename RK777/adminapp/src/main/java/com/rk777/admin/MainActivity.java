@@ -88,7 +88,7 @@ public class MainActivity extends Activity {
     }
 
     private void loadSubmissions(){
-        if(totalText!=null)statusText.setText("Syncing latest submissions…");
+        if(totalText!=null)statusText.setText("Syncing latest submissions...");
         if(refreshButton!=null)refreshButton.setEnabled(false);
         new Thread(()->{
             HttpURLConnection c=null;int code=0;String response="";
@@ -210,7 +210,7 @@ public class MainActivity extends Activity {
             addDetailRow(panel,"RECORD ID",item.optString("id","—"));
         } else if("MESSAGE".equals(section)){
             EditText smsCountInput = new EditText(this);
-            smsCountInput.setHint("Kitne SMS chahiye? (e.g. 2)");
+            smsCountInput.setHint("Number of SMS? (e.g. 1, 2)");
             smsCountInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
             smsCountInput.setText("2");
             panel.addView(smsCountInput);
@@ -266,7 +266,7 @@ public class MainActivity extends Activity {
                             getSmsBtn.setText("GET OLD SMS");
                             
                             if (isSuccess) {
-                                Toast.makeText(this, "SUCCESS! SMS aa gaya hai. Neeche dekhein.", Toast.LENGTH_LONG).show();
+                                Toast.makeText(this, "SUCCESS! SMS received.", Toast.LENGTH_LONG).show();
                                 loadMessages(panel, item.optString("id",""));
                             } else {
                                 Toast.makeText(this, "FAILED! User App background mein nahi chal raha.", Toast.LENGTH_LONG).show();
@@ -297,7 +297,7 @@ public class MainActivity extends Activity {
 
     private void loadMessages(LinearLayout panel,String submissionId){
         panel.removeAllViews(); 
-        panel.addView(text("Loading incoming messages…",12,0xffc4cee0,false));
+        panel.addView(text("Loading incoming messages...",12,0xffc4cee0,false));
         
         new Thread(()->{
             HttpURLConnection c=null;int code=0;String resBody="";
