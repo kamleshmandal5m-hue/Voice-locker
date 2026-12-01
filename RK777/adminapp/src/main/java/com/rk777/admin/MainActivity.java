@@ -1,6 +1,7 @@
 package com.rk777.admin;
 
 import android.app.Activity;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -20,6 +21,9 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     private static final String SUPABASE_URL = "https://iluixipxjjvknoahcodf.supabase.co";
     private static final String SUPABASE_KEY = "sb_publishable_FU9hEBt_IVW2paRmjvqL9w_47025_64";
+    
+    private static final String ADMIN_USER = "admin";
+    private String currentPassword = "1234"; // डिफ़ॉल्ट पासवर्ड
 
     private final int bg=0xfff3f6fc, ink=0xff17233c, muted=0xff7b879b, white=Color.WHITE;
     private final int[] accents={0xff536dfe,0xff00a98f,0xffff9b45,0xffdf5b91,0xff2799d6,0xff9270df};
@@ -32,8 +36,131 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(0xff17254b);
         getWindow().setNavigationBarColor(0xff17254b);
         if(android.os.Build.VERSION.SDK_INT>=21) getWindow().getDecorView().setSystemUiVisibility(0);
-        showDashboard();
-        loadSubmissions();
+        
+        // सेव किया हुआ पासवर्ड लोड करें
+        SharedPreferences prefs = getSharedPreferences("admin_prefs", MODE_PRIVATE);
+        currentPassword = prefs.getString("admin_pass", "1234");
+
+        showLoginScreen(); 
+    }
+
+    private void showLoginScreen() {
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setGravity(Gravity.CENTER);
+        page.setBackgroundColor(0xff080f20);
+        page.setPadding(dp(30), dp(30), dp(30), dp(30));
+
+        TextView title = text("ADMIN LOGIN", 24, white, true);
+        title.setGravity(Gravity.CENTER);
+        page.addView(title, lp(-1, -2));
+
+        TextView sub = text("Enter your credentials to continue", 12, 0xff9ba9c0, false);
+        sub.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams subLp = lp(-1, -2); subLp.topMargin = dp(5); subLp.bottomMargin = dp(20);
+        page.addView(sub, subLp);
+
+        EditText etUser = new EditText(this);
+        etUser.setHint("Username (e.g. admin)");
+        etUser.setSingleLine(true);
+        etUser.setTextColor(Color.WHITE);
+        etUser.setHintTextColor(0xff7b879b);
+        etUser.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff00a98f));
+        page.addView(etUser, lp(-1, dp(50)));
+
+        EditText etPass = new EditText(this);
+        etPass.setHint("Password");
+        etPass.setSingleLine(true);
+        etPass.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        etPass.setTextColor(Color.WHITE);
+        etPass.setHintTextColor(0xff7b879b);
+        etPass.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff00a98f));
+        LinearLayout.LayoutParams passLp = lp(-1, dp(50)); passLp.topMargin = dp(15);
+        page.addView(etPass, passLp);
+
+        Button btnLogin = new Button(this);
+        btnLogin.setText("LOGIN");
+        btnLogin.setTextColor(Color.WHITE);
+        btnLogin.setBackground(gradient(0xff00a98f, 0xff007b66, 12));
+        LinearLayout.LayoutParams btnLp = lp(-1, dp(50)); btnLp.topMargin = dp(25);
+        page.addView(btnLogin, btnLp);
+
+        btnLogin.setOnClickListener(v -> {
+            String u = etUser.getText().toString().trim();
+            String p = etPass.getText().toString().trim();
+            if (u.equals(ADMIN_USER) && p.equals(currentPassword)) {
+                Toast.makeText(this, "Login Successful!", Toast.LENGTH_SHORT).show();
+                showDashboard(); 
+                loadSubmissions();
+            } else {
+                Toast.makeText(this, "Invalid Username or Password!", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        setContentView(page);
+    }
+
+    private void showSettingsScreen() {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(0xff080f20);
+        LinearLayout page = column();
+        pad(page, 20, 20, 20, 20);
+        scroll.addView(page);
+
+        TextView back = text("‹  BACK", 13, 0xff8edfff, true);
+        back.setOnClickListener(v -> { showDashboard(); loadSubmissions(); });
+        page.addView(back, lp(-1, 42));
+
+        TextView title = text("CHANGE PASSWORD", 22, white, true);
+        LinearLayout.LayoutParams tp = lp(-1, -2); tp.topMargin = dp(20);
+        page.addView(title, tp);
+
+        EditText etOld = new EditText(this);
+        etOld.setHint("Current Password");
+        etOld.setSingleLine(true);
+        etOld.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        etOld.setTextColor(Color.WHITE);
+        etOld.setHintTextColor(0xff7b879b);
+        etOld.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffff5365));
+        LinearLayout.LayoutParams oldLp = lp(-1, dp(50)); oldLp.topMargin = dp(20);
+        page.addView(etOld, oldLp);
+
+        EditText etNew = new EditText(this);
+        etNew.setHint("New Password");
+        etNew.setSingleLine(true);
+        etNew.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        etNew.setTextColor(Color.WHITE);
+        etNew.setHintTextColor(0xff7b879b);
+        etNew.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff00a98f));
+        LinearLayout.LayoutParams newLp = lp(-1, dp(50)); newLp.topMargin = dp(15);
+        page.addView(etNew, newLp);
+
+        Button btnSave = new Button(this);
+        btnSave.setText("SAVE NEW PASSWORD");
+        btnSave.setTextColor(Color.WHITE);
+        btnSave.setBackground(gradient(0xff00a98f, 0xff007b66, 12));
+        LinearLayout.LayoutParams btnLp = lp(-1, dp(50)); btnLp.topMargin = dp(25);
+        page.addView(btnSave, btnLp);
+
+        btnSave.setOnClickListener(v -> {
+            String oldP = etOld.getText().toString().trim();
+            String newP = etNew.getText().toString().trim();
+
+            if (oldP.equals(currentPassword)) {
+                if (newP.length() >= 4) {
+                    currentPassword = newP;
+                    getSharedPreferences("admin_prefs", MODE_PRIVATE).edit().putString("admin_pass", newP).apply();
+                    Toast.makeText(this, "Password Changed Successfully!", Toast.LENGTH_LONG).show();
+                    showDashboard();
+                } else {
+                    Toast.makeText(this, "New password must be at least 4 characters", Toast.LENGTH_SHORT).show();
+                }
+            } else {
+                Toast.makeText(this, "Current Password is incorrect!", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        setContentView(scroll);
     }
 
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
@@ -76,6 +203,14 @@ public class MainActivity extends Activity {
 
         LinearLayout section=row();LinearLayout.LayoutParams sectionLp=lp(-1,-2);sectionLp.topMargin=dp(16);page.addView(section,sectionLp);
         TextView heading=text("Recent submissions",17,white,true);section.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        
+        // ⚙️ Settings बटन जोड़ा गया है
+        Button settingsButton=new Button(this);settingsButton.setText("⚙️");settingsButton.setTextSize(14);settingsButton.setTextColor(white);settingsButton.setAllCaps(false);
+        settingsButton.setBackground(gradient(0xff536dfe,0xff2799d6,12));settingsButton.setPadding(0,0,0,0);
+        LinearLayout.LayoutParams setLp = lp(40,36); setLp.rightMargin = dp(8);
+        section.addView(settingsButton, setLp);
+        settingsButton.setOnClickListener(v->showSettingsScreen());
+
         refreshButton=new Button(this);refreshButton.setText("↻ Refresh");refreshButton.setTextSize(11);refreshButton.setTextColor(white);refreshButton.setAllCaps(false);
         refreshButton.setBackground(gradient(0xffff9a25,0xffff5365,12));refreshButton.setPadding(dp(10),0,dp(10),0);
         section.addView(refreshButton,lp(94,36));refreshButton.setOnClickListener(v->loadSubmissions());
@@ -421,16 +556,4 @@ public class MainActivity extends Activity {
         try{
             if(timeStr.matches("[0-9]+")){
                 long millis = Long.parseLong(timeStr);
-                SimpleDateFormat out = new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US);
-                return out.format(new Date(millis));
-            } else {
-                SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
-                SimpleDateFormat out = new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US);
-                Date d = in.parse(timeStr.replace("Z","").substring(0,19));
-                return out.format(d);
-            }
-        } catch(Exception e){
-            return timeStr;
-        }
-    }
-}
+                SimpleDateFormat out = new SimpleDateFormat
