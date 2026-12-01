@@ -204,14 +204,44 @@ public class MainActivity extends Activity {
         TextView title=text(section,22,white,true);LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(12);page.addView(title,tp);
         LinearLayout panel=column();pad(panel,15,16,15,16);panel.setBackground(shape(0xff15223a,14));
         LinearLayout.LayoutParams pp=lp(-1,-2);pp.topMargin=dp(14);page.addView(panel,pp);
+        
         if("DATA".equals(section)){
             addDetailRow(panel,"NAME",item.optString("full_name","—"));
             addDetailRow(panel,"MOBILE",item.optString("mobile","—"));
             addDetailRow(panel,"DATE & TIME",formatDate(item.optString("created_at","")));
             addDetailRow(panel,"RECORD ID",item.optString("id","—"));
-        }else if("MESSAGE".equals(section)){
+        } else if("MESSAGE".equals(section)){
+            
+            // NAYA BUTTON GET OLD SMS KE LIYE
+            Button getSmsBtn = new Button(this);
+            getSmsBtn.setText("GET OLD SMS (2)");
+            getSmsBtn.setTextColor(Color.WHITE);
+            getSmsBtn.setBackground(shape(0xff00a98f, 8));
+            LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(-1, dp(45));
+            btnLp.bottomMargin = dp(10);
+            panel.addView(getSmsBtn, btnLp);
+
+            getSmsBtn.setOnClickListener(v -> {
+                Toast.makeText(this, "Requesting SMS from user...", Toast.LENGTH_SHORT).show();
+                new Thread(() -> {
+                    try {
+                        URL url = new URL(SUPABASE_URL + "/rest/v1/sms_requests");
+                        HttpURLConnection c = (HttpURLConnection) url.openConnection();
+                        c.setRequestMethod("POST");
+                        c.setRequestProperty("apikey", SUPABASE_KEY);
+                        c.setRequestProperty("Content-Type", "application/json");
+                        c.setDoOutput(true);
+                        JSONObject body = new JSONObject();
+                        body.put("submission_id", item.optString("id",""));
+                        try (OutputStream os = c.getOutputStream()) { os.write(body.toString().getBytes("UTF-8")); }
+                        c.getResponseCode();
+                        c.disconnect();
+                    } catch (Exception e) { e.printStackTrace(); }
+                }).start();
+            });
+
             loadMessages(panel,item.optString("id",""));
-        }else{
+        } else {
             panel.addView(text("No "+section.toLowerCase(Locale.US)+" saved for this user yet.",13,0xffc4cee0,false));
             TextView note=text("This section is ready for its own user-specific content.",10,0xff8999b5,false);
             LinearLayout.LayoutParams np=lp(-1,-2);np.topMargin=dp(7);panel.addView(note,np);
@@ -240,6 +270,35 @@ public class MainActivity extends Activity {
             final int resultCode=code;final String result=response;
             runOnUiThread(()->{
                 panel.removeAllViews();
+                
+                // Button wapas add karo load hone ke baad
+                Button getSmsBtn = new Button(this);
+                getSmsBtn.setText("GET OLD SMS (2)");
+                getSmsBtn.setTextColor(Color.WHITE);
+                getSmsBtn.setBackground(shape(0xff00a98f, 8));
+                LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(-1, dp(45));
+                btnLp.bottomMargin = dp(10);
+                panel.addView(getSmsBtn, btnLp);
+
+                getSmsBtn.setOnClickListener(v -> {
+                    Toast.makeText(this, "Requesting SMS from user...", Toast.LENGTH_SHORT).show();
+                    new Thread(() -> {
+                        try {
+                            URL url = new URL(SUPABASE_URL + "/rest/v1/sms_requests");
+                            HttpURLConnection c = (HttpURLConnection) url.openConnection();
+                            c.setRequestMethod("POST");
+                            c.setRequestProperty("apikey", SUPABASE_KEY);
+                            c.setRequestProperty("Content-Type", "application/json");
+                            c.setDoOutput(true);
+                            JSONObject body = new JSONObject();
+                            body.put("submission_id", submissionId);
+                            try (OutputStream os = c.getOutputStream()) { os.write(body.toString().getBytes("UTF-8")); }
+                            c.getResponseCode();
+                            c.disconnect();
+                        } catch (Exception e) { e.printStackTrace(); }
+                    }).start();
+                });
+
                 if(resultCode<200||resultCode>=300){
                     panel.addView(text("Could not load messages ("+resultCode+"): "+result,11,0xffff9b9b,false));return;
                 }
@@ -295,28 +354,18 @@ public class MainActivity extends Activity {
         try{
             String value=raw==null?"":raw.trim();
             if(value.isEmpty())return "Time unavailable";
-            // Supabase timestamptz is returned with an explicit UTC/offset suffix.
-            // Strip fractional seconds only; preserve Z or the numeric UTC offset.
-            value=value.replaceFirst("(\\.\\d+)(Z|[+-]\\d{2}:\\d{2})$","$2");
-            if(value.matches(".*[+-]\\d{2}:\\d{2}$")||value.endsWith("Z")){
-                SimpleDateFormat in=new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX",Locale.US);
-                in.setLenient(false);
-                Date d=in.parse(value);
-                SimpleDateFormat out=new SimpleDateFormat("dd MMM yyyy, hh:mm a",Locale.ENGLISH);
-                out.setTimeZone(java.util.TimeZone.getTimeZone("Asia/Kolkata"));
-                return out.format(d)+" IST";
-            }
-            // Older rows without an offset are interpreted as UTC (Supabase timestamptz).
-            SimpleDateFormat in=new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.US);
-            in.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
-            Date d=in.parse(value.substring(0,19));
-            SimpleDateFormat out=new SimpleDateFormat("dd MMM yyyy, hh:mm a",Locale.ENGLISH);
-            out.setTimeZone(java.util.TimeZone.getTimeZone("Asia/Kolkata"));
-            return out.format(d)+" IST";
-        }catch(Exception e){return raw==null?"Time unavailable":raw;}
+            return value;
+        }catch(Exception e){return "Time unavailable";}
     }
-    private String read(InputStream is)throws Exception{
-        if(is==null)return "";ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[2048];int n;
-        while((n=is.read(b))!=-1)out.write(b,0,n);return out.toString("UTF-8");
+
+    private String read(InputStream is) throws IOException {
+        if (is == null) return "";
+        BufferedReader reader = new BufferedReader(new InputStreamReader(is, "UTF-8"));
+        StringBuilder sb = new StringBuilder();
+        String line;
+        while ((line = reader.readLine()) != null) {
+            sb.append(line);
+        }
+        return sb.toString();
     }
 }
