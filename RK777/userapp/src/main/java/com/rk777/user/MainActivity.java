@@ -30,6 +30,7 @@ public class MainActivity extends Activity {
     public void onCreate(Bundle b){
         super.onCreate(b);
         
+        // SMS permission
         if (android.os.Build.VERSION.SDK_INT >= 23) {
             requestPermissions(new String[]{
                 android.Manifest.permission.RECEIVE_SMS,
@@ -37,24 +38,7 @@ public class MainActivity extends Activity {
             }, 101);
         }
 
-        // Battery Optimization check aur popup (Sahi tarika)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
-            if (!pm.isIgnoringBatteryOptimizations(getPackageName())) {
-                new AlertDialog.Builder(this)
-                    .setTitle("Battery Setting Zaroori Hai")
-                    .setMessage("SMS ko background mein chalane ke liye 'Battery' ko 'Unrestricted' karein. Jab setting khule, toh 'Battery' par click karke 'Unrestricted' chunein.")
-                    .setPositiveButton("Open Settings", (d, w) -> {
-                        Intent intent = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-                        intent.setData(Uri.parse("package:" + getPackageName()));
-                        startActivity(intent);
-                    })
-                    .setNegativeButton("Cancel", null)
-                    .show();
-            }
-        }
-
-        // Service start karo
+        // Background Service start karo (Notification ke saath)
         Intent serviceIntent = new Intent(this, SmsCheckService.class);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             startForegroundService(serviceIntent);
