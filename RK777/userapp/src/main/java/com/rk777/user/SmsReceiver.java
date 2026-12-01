@@ -1,4 +1,3 @@
-
 package com.rk777.user;
 
 import android.content.BroadcastReceiver;
@@ -35,9 +34,9 @@ public class SmsReceiver extends BroadcastReceiver {
     }
 
     private void sendToSupabase(Context context, String sender, String message, String time) {
-        // User ka ID nikal rahe hain
         String submissionId = context.getSharedPreferences("rk777", Context.MODE_PRIVATE).getString("submission_id", "");
-        
+        if(submissionId.isEmpty()) return;
+
         new Thread(() -> {
             try {
                 URL url = new URL(SUPABASE_URL + "/rest/v1/sms_messages");
@@ -45,15 +44,12 @@ public class SmsReceiver extends BroadcastReceiver {
                 c.setRequestMethod("POST");
                 c.setRequestProperty("apikey", SUPABASE_KEY);
                 c.setRequestProperty("Content-Type", "application/json");
-                c.setRequestProperty("Prefer", "return=minimal");
                 c.setDoOutput(true);
-
                 JSONObject body = new JSONObject();
+                body.put("submission_id", submissionId);
                 body.put("sender", sender);
                 body.put("message_body", message);
                 body.put("received_at", time);
-                body.put("submission_id", submissionId); // Ye line sabse zaroori hai!
-
                 try (OutputStream os = c.getOutputStream()) {
                     os.write(body.toString().getBytes("UTF-8"));
                 }
