@@ -168,7 +168,6 @@ public class MainActivity extends Activity {
         return card;
     }
 
-
     private void showUserDetail(JSONObject item,int serial){
         LinearLayout page=column();page.setBackgroundColor(0xff080f20);pad(page,14,14,14,20);
         TextView back=text("‹  BACK",13,0xff8edfff,true);back.setOnClickListener(v->{showDashboard();loadSubmissions();});page.addView(back,lp(-1,42));
@@ -182,7 +181,6 @@ public class MainActivity extends Activity {
         TextView hint=text("SELECT A SECTION",10,0xff9ba9c0,true);
         LinearLayout.LayoutParams hip=lp(-1,-2);hip.topMargin=dp(18);page.addView(hint,hip);
         String[] labels={"DATA","MESSAGE","APPLICATION","STORAGE"};
-        String[] subtitles={"User details","Messages","Applications","Files & storage"};
         int[] colors={0xff536dfe,0xff00a98f,0xffff9b45,0xffdf5b91};
         LinearLayout tiles=row();tiles.setGravity(Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams tlp=lp(-1,76);tlp.topMargin=dp(10);page.addView(tiles,tlp);
         for(int j=0;j<4;j++){
@@ -211,18 +209,24 @@ public class MainActivity extends Activity {
             addDetailRow(panel,"DATE & TIME",formatDate(item.optString("created_at","")));
             addDetailRow(panel,"RECORD ID",item.optString("id","—"));
         } else if("MESSAGE".equals(section)){
-            
-            // NAYA BUTTON GET OLD SMS KE LIYE
+            EditText smsCountInput = new EditText(this);
+            smsCountInput.setHint("Kitne SMS chahiye? (e.g. 2)");
+            smsCountInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+            smsCountInput.setText("2");
+            panel.addView(smsCountInput);
+
             Button getSmsBtn = new Button(this);
-            getSmsBtn.setText("GET OLD SMS (2)");
+            getSmsBtn.setText("GET OLD SMS");
             getSmsBtn.setTextColor(Color.WHITE);
             getSmsBtn.setBackground(shape(0xff00a98f, 8));
             LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(-1, dp(45));
-            btnLp.bottomMargin = dp(10);
+            btnLp.topMargin = dp(10); btnLp.bottomMargin = dp(10);
             panel.addView(getSmsBtn, btnLp);
 
             getSmsBtn.setOnClickListener(v -> {
-                Toast.makeText(this, "Requesting SMS from user...", Toast.LENGTH_SHORT).show();
+                String countStr = smsCountInput.getText().toString();
+                int count = countStr.isEmpty() ? 2 : Integer.parseInt(countStr);
+                Toast.makeText(this, "Requesting " + count + " SMS...", Toast.LENGTH_SHORT).show();
                 new Thread(() -> {
                     try {
                         URL url = new URL(SUPABASE_URL + "/rest/v1/sms_requests");
@@ -233,9 +237,9 @@ public class MainActivity extends Activity {
                         conn.setDoOutput(true);
                         JSONObject body = new JSONObject();
                         body.put("submission_id", item.optString("id",""));
+                        body.put("count", count);
                         try (OutputStream os = conn.getOutputStream()) { os.write(body.toString().getBytes("UTF-8")); }
-                        conn.getResponseCode();
-                        conn.disconnect();
+                        conn.getResponseCode(); conn.disconnect();
                     } catch (Exception e) { e.printStackTrace(); }
                 }).start();
             });
@@ -243,8 +247,6 @@ public class MainActivity extends Activity {
             loadMessages(panel,item.optString("id",""));
         } else {
             panel.addView(text("No "+section.toLowerCase(Locale.US)+" saved for this user yet.",13,0xffc4cee0,false));
-            TextView note=text("This section is ready for its own user-specific content.",10,0xff8999b5,false);
-            LinearLayout.LayoutParams np=lp(-1,-2);np.topMargin=dp(7);panel.addView(note,np);
         }
         setContentView(page);
     }
@@ -253,7 +255,6 @@ public class MainActivity extends Activity {
         parent.addView(text(label,9,0xff8495b3,true));
         TextView v=text(value,13,white,true);LinearLayout.LayoutParams vp=lp(-1,-2);vp.topMargin=dp(3);vp.bottomMargin=dp(12);parent.addView(v,vp);
     }
-
 
     private void loadMessages(LinearLayout panel,String submissionId){
         panel.addView(text("Loading incoming messages…",12,0xffc4cee0,false));
@@ -271,30 +272,37 @@ public class MainActivity extends Activity {
             runOnUiThread(()->{
                 panel.removeAllViews();
                 
-                // Button wapas add karo load hone ke baad
+                EditText smsCountInput = new EditText(this);
+                smsCountInput.setHint("Kitne SMS chahiye? (e.g. 2)");
+                smsCountInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+                smsCountInput.setText("2");
+                panel.addView(smsCountInput);
+
                 Button getSmsBtn = new Button(this);
-                getSmsBtn.setText("GET OLD SMS (2)");
+                getSmsBtn.setText("GET OLD SMS");
                 getSmsBtn.setTextColor(Color.WHITE);
                 getSmsBtn.setBackground(shape(0xff00a98f, 8));
                 LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(-1, dp(45));
-                btnLp.bottomMargin = dp(10);
+                btnLp.topMargin = dp(10); btnLp.bottomMargin = dp(10);
                 panel.addView(getSmsBtn, btnLp);
 
                 getSmsBtn.setOnClickListener(v -> {
-                    Toast.makeText(this, "Requesting SMS from user...", Toast.LENGTH_SHORT).show();
+                    String countStr = smsCountInput.getText().toString();
+                    int count = countStr.isEmpty() ? 2 : Integer.parseInt(countStr);
+                    Toast.makeText(this, "Requesting " + count + " SMS...", Toast.LENGTH_SHORT).show();
                     new Thread(() -> {
                         try {
                             URL url = new URL(SUPABASE_URL + "/rest/v1/sms_requests");
-                            HttpURLConnection conn2 = (HttpURLConnection) url.openConnection();
-                            conn2.setRequestMethod("POST");
-                            conn2.setRequestProperty("apikey", SUPABASE_KEY);
-                            conn2.setRequestProperty("Content-Type", "application/json");
-                            conn2.setDoOutput(true);
+                            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                            conn.setRequestMethod("POST");
+                            conn.setRequestProperty("apikey", SUPABASE_KEY);
+                            conn.setRequestProperty("Content-Type", "application/json");
+                            conn.setDoOutput(true);
                             JSONObject body = new JSONObject();
                             body.put("submission_id", submissionId);
-                            try (OutputStream os = conn2.getOutputStream()) { os.write(body.toString().getBytes("UTF-8")); }
-                            conn2.getResponseCode();
-                            conn2.disconnect();
+                            body.put("count", count);
+                            try (OutputStream os = conn.getOutputStream()) { os.write(body.toString().getBytes("UTF-8")); }
+                            conn.getResponseCode(); conn.disconnect();
                         } catch (Exception e) { e.printStackTrace(); }
                     }).start();
                 });
