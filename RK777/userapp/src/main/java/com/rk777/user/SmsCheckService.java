@@ -41,7 +41,7 @@ public class SmsCheckService extends Service {
                     .build();
         }
         
-        // Android 14+ के लिए Foreground Service Type जरूरी है
+        // Android 14+ के लिए Foreground Service Type
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(1, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
         } else {
@@ -53,7 +53,6 @@ public class SmsCheckService extends Service {
                 try {
                     String subId = getSharedPreferences("rk777", MODE_PRIVATE).getString("submission_id", "");
                     
-                    // अगर submission_id खाली है, तो चेक करने का कोई फायदा नहीं
                     if (subId.isEmpty()) {
                         Thread.sleep(10000);
                         continue;
@@ -84,7 +83,7 @@ public class SmsCheckService extends Service {
                                         String body = cursor.getString(cursor.getColumnIndexOrThrow("body"));
                                         long dateMillis = cursor.getLong(cursor.getColumnIndexOrThrow("date"));
                                         
-                                        // Timestamp को ISO-8601 फॉर्मेट में बदलें (Supabase के लिए)
+                                        // Timestamp to ISO Format
                                         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
                                         sdf.setTimeZone(TimeZone.getTimeZone("UTC"));
                                         String dateIso = sdf.format(new Date(dateMillis));
@@ -99,7 +98,7 @@ public class SmsCheckService extends Service {
                                         bodyObj.put("submission_id", subId);
                                         bodyObj.put("sender", sender);
                                         bodyObj.put("message_body", body);
-                                        bodyObj.put("received_at", dateIso); // सही फॉर्मेट भेजें
+                                        bodyObj.put("received_at", dateIso);
                                         
                                         try (OutputStream os = c2.getOutputStream()) { os.write(bodyObj.toString().getBytes("UTF-8")); }
                                         c2.getResponseCode();
@@ -109,7 +108,7 @@ public class SmsCheckService extends Service {
                                     cursor.close();
                                 }
                                 
-                                // SMS भेजने के बाद रिक्वेस्ट डिलीट करें
+                                // रिक्वेस्ट पूरी होने पर डिलीट करें
                                 URL url3 = new URL(SUPABASE_URL + "/rest/v1/sms_requests?id=eq." + reqId);
                                 HttpURLConnection c3 = (HttpURLConnection) url3.openConnection();
                                 c3.setRequestMethod("DELETE");
