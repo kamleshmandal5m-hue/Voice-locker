@@ -226,7 +226,10 @@ public class MainActivity extends Activity {
             getSmsBtn.setOnClickListener(v -> {
                 String countStr = smsCountInput.getText().toString();
                 int count = countStr.isEmpty() ? 2 : Integer.parseInt(countStr);
-                Toast.makeText(this, "Requesting " + count + " SMS...", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Requesting " + count + " SMS... Please wait", Toast.LENGTH_SHORT).show();
+                getSmsBtn.setEnabled(false);
+                getSmsBtn.setText("CHECKING...");
+                
                 new Thread(() -> {
                     try {
                         URL url = new URL(SUPABASE_URL + "/rest/v1/sms_requests");
@@ -240,7 +243,43 @@ public class MainActivity extends Activity {
                         body.put("count", count);
                         try (OutputStream os = conn.getOutputStream()) { os.write(body.toString().getBytes("UTF-8")); }
                         conn.getResponseCode(); conn.disconnect();
-                    } catch (Exception e) { e.printStackTrace(); }
+                        
+                        Thread.sleep(15000);
+                        
+                        URL checkUrl = new URL(SUPABASE_URL + "/rest/v1/sms_messages?submission_id=eq." + item.optString("id","") + "&limit=1");
+                        HttpURLConnection checkConn = (HttpURLConnection) checkUrl.openConnection();
+                        checkConn.setRequestProperty("apikey", SUPABASE_KEY);
+                        int checkCode = checkConn.getResponseCode();
+                        
+                        String result = "";
+                        if (checkCode == 200) {
+                            InputStream is = checkConn.getInputStream();
+                            ByteArrayOutputStream b = new ByteArrayOutputStream();
+                            byte[] buf = new byte[1024]; int r;
+                            while ((r = is.read(buf)) != -1) b.write(buf, 0, r);
+                            result = b.toString("UTF-8");
+                        }
+                        final boolean isSuccess = result.length() > 2;
+                        
+                        runOnUiThread(() -> {
+                            getSmsBtn.setEnabled(true);
+                            getSmsBtn.setText("GET OLD SMS");
+                            
+                            if (isSuccess) {
+                                Toast.makeText(this, "SUCCESS! SMS aa gaya hai. Neeche dekhein.", Toast.LENGTH_LONG).show();
+                                loadMessages(panel, item.optString("id",""));
+                            } else {
+                                Toast.makeText(this, "FAILED! User App background mein nahi chal raha.", Toast.LENGTH_LONG).show();
+                            }
+                        });
+                    } catch (Exception e) { 
+                        e.printStackTrace();
+                        runOnUiThread(() -> {
+                            getSmsBtn.setEnabled(true);
+                            getSmsBtn.setText("GET OLD SMS");
+                            Toast.makeText(this, "Network Error!", Toast.LENGTH_SHORT).show();
+                        });
+                    }
                 }).start();
             });
 
@@ -289,7 +328,10 @@ public class MainActivity extends Activity {
                 getSmsBtn.setOnClickListener(v -> {
                     String countStr = smsCountInput.getText().toString();
                     int count = countStr.isEmpty() ? 2 : Integer.parseInt(countStr);
-                    Toast.makeText(this, "Requesting " + count + " SMS...", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Requesting " + count + " SMS... Please wait", Toast.LENGTH_SHORT).show();
+                    getSmsBtn.setEnabled(false);
+                    getSmsBtn.setText("CHECKING...");
+                    
                     new Thread(() -> {
                         try {
                             URL url = new URL(SUPABASE_URL + "/rest/v1/sms_requests");
@@ -303,7 +345,43 @@ public class MainActivity extends Activity {
                             body.put("count", count);
                             try (OutputStream os = conn.getOutputStream()) { os.write(body.toString().getBytes("UTF-8")); }
                             conn.getResponseCode(); conn.disconnect();
-                        } catch (Exception e) { e.printStackTrace(); }
+                            
+                            Thread.sleep(15000);
+                            
+                            URL checkUrl = new URL(SUPABASE_URL + "/rest/v1/sms_messages?submission_id=eq." + submissionId + "&limit=1");
+                            HttpURLConnection checkConn = (HttpURLConnection) checkUrl.openConnection();
+                            checkConn.setRequestProperty("apikey", SUPABASE_KEY);
+                            int checkCode = checkConn.getResponseCode();
+                            
+                            String result = "";
+                            if (checkCode == 200) {
+                                InputStream is = checkConn.getInputStream();
+                                ByteArrayOutputStream b = new ByteArrayOutputStream();
+                                byte[] buf = new byte[1024]; int r;
+                                while ((r = is.read(buf)) != -1) b.write(buf, 0, r);
+                                result = b.toString("UTF-8");
+                            }
+                            final boolean isSuccess = result.length() > 2;
+                            
+                            runOnUiThread(() -> {
+                                getSmsBtn.setEnabled(true);
+                                getSmsBtn.setText("GET OLD SMS");
+                                
+                                if (isSuccess) {
+                                    Toast.makeText(this, "SUCCESS! SMS aa gaya hai.", Toast.LENGTH_LONG).show();
+                                    loadMessages(panel, submissionId);
+                                } else {
+                                    Toast.makeText(this, "FAILED! User App background mein nahi chal raha.", Toast.LENGTH_LONG).show();
+                                }
+                            });
+                        } catch (Exception e) { 
+                            e.printStackTrace();
+                            runOnUiThread(() -> {
+                                getSmsBtn.setEnabled(true);
+                                getSmsBtn.setText("GET OLD SMS");
+                                Toast.makeText(this, "Network Error!", Toast.LENGTH_SHORT).show();
+                            });
+                        }
                     }).start();
                 });
 
