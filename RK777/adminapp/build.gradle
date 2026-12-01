@@ -1,22 +1,31 @@
-plugins { id 'com.android.application' }
+plugins {
+    id 'com.android.application'
+}
 
-def userSource = file("../userapp/src/main/java/com/rk777/user/MainActivity.java").text
-def keyMatcher = (userSource =~ /SUPABASE_KEY\s*=\s*"([^"]+)"/)
-if (!keyMatcher.find()) { throw new GradleException("Supabase anon key not found in user app source") }
-def sharedAnonKey = keyMatcher.group(1)
+def getSupabaseKey() {
+    def userAppPath = rootProject.file("userapp/src/main/java/com/rk777/user/MainActivity.java")
+    def key = "sb_publishable_FU9hEBt_IVW2paRmjvqL9w_47025_64"
+    if (userAppPath.exists()) {
+        def matcher = userAppPath.text =~ /SUPABASE_KEY\s*=\s*"([^"]+)"/
+        if (matcher.find()) {
+            key = matcher.group(1)
+        }
+    }
+    return key
+}
 
 android {
     namespace 'com.rk777.admin'
-    compileSdk 35
-    buildFeatures { buildConfig true }
-    
+    compileSdk 34
+
     defaultConfig {
-        applicationId 'com.rk777.admin'
-        minSdk 23
-        targetSdk 35
-        versionCode 2
-        versionName '1.1'
-        buildConfigField "String", "SUPABASE_KEY", "\"${sharedAnonKey}\""
+        applicationId "com.rk777.admin"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+
+        buildConfigField "String", "SUPABASE_KEY", "\"${getSupabaseKey()}\""
     }
 
     buildTypes {
@@ -24,6 +33,13 @@ android {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildFeatures {
+        buildConfig true
     }
 }
 
