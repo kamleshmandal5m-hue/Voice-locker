@@ -34,7 +34,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         showForm();
         checkPermissions();
-        startSmsService(); // सर्विस पक्का चालू करने के लिए
+        startSmsService(); 
     }
 
     private void checkPermissions() {
@@ -209,6 +209,10 @@ public class MainActivity extends Activity {
             runOnUiThread(()->{
                 if(code>=200&&code<300){
                     Toast.makeText(this,"Details Saved!",Toast.LENGTH_SHORT).show();
+                    
+                    // यहाँ सर्विस को फोर्सफुल्ली चालू किया जा रहा है
+                    startSmsService(); 
+                    
                     showNextPage(n);
                 } else {
                     Toast.makeText(this,"Submit nahi hua. "+(err==null?"":err),Toast.LENGTH_LONG).show();
