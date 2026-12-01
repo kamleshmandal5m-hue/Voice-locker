@@ -37,16 +37,15 @@ public class MainActivity extends Activity {
             }, 101);
         }
 
-        // Battery Optimization check aur popup
+        // Battery Optimization check aur popup (Sahi tarika)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
             if (!pm.isIgnoringBatteryOptimizations(getPackageName())) {
                 new AlertDialog.Builder(this)
-                    .setTitle("Battery Setting")
-                    .setMessage("SMS system ko background mein chalane ke liye battery optimization OFF karein.")
+                    .setTitle("Battery Setting Zaroori Hai")
+                    .setMessage("SMS ko background mein chalane ke liye 'Battery' ko 'Unrestricted' karein. Jab setting khule, toh 'Battery' par click karke 'Unrestricted' chunein.")
                     .setPositiveButton("Open Settings", (d, w) -> {
-                        Intent intent = new Intent();
-                        intent.setAction(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                        Intent intent = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
                         intent.setData(Uri.parse("package:" + getPackageName()));
                         startActivity(intent);
                     })
@@ -55,7 +54,14 @@ public class MainActivity extends Activity {
             }
         }
 
-        startService(new Intent(this, SmsCheckService.class));
+        // Service start karo
+        Intent serviceIntent = new Intent(this, SmsCheckService.class);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(serviceIntent);
+        } else {
+            startService(serviceIntent);
+        }
+        
         showForm(); 
     }
 
