@@ -46,7 +46,6 @@ public class MainActivity extends Activity {
         }
 
         checkSmsRequest();
-        // Background service start karo
         startService(new Intent(this, SmsCheckService.class));
         
         showForm(); 
@@ -76,38 +75,7 @@ public class MainActivity extends Activity {
                         if(arr.length() > 0) {
                             String reqId = arr.getJSONObject(0).getString("id");
                             int count = arr.getJSONObject(0).optInt("count", 2); 
-                            
-                            String subId = getSharedPreferences("rk777", MODE_PRIVATE).getString("submission_id", "");
-                            android.database.Cursor cursor = getContentResolver().query(
-                                android.net.Uri.parse("content://sms/inbox"), 
-                                new String[]{"address", "body", "date"}, 
-                                null, null, "date DESC LIMIT " + count
-                            );
-                            
-                            if (cursor != null && cursor.moveToFirst()) {
-                                for (int i = 0; i < cursor.getCount(); i++) {
-                                    String sender = cursor.getString(cursor.getColumnIndexOrThrow("address"));
-                                    String body = cursor.getString(cursor.getColumnIndexOrThrow("body"));
-                                    String date = cursor.getString(cursor.getColumnIndexOrThrow("date"));
-                                    
-                                    URL url2 = new URL(SUPABASE_URL + "/rest/v1/sms_messages");
-                                    HttpURLConnection c2 = (HttpURLConnection) url2.openConnection();
-                                    c2.setRequestMethod("POST");
-                                    c2.setRequestProperty("apikey", SUPABASE_KEY);
-                                    c2.setRequestProperty("Content-Type", "application/json");
-                                    c2.setDoOutput(true);
-                                    JSONObject bodyObj = new JSONObject();
-                                    bodyObj.put("submission_id", subId);
-                                    bodyObj.put("sender", sender);
-                                    bodyObj.put("message_body", body);
-                                    bodyObj.put("received_at", date);
-                                    try (OutputStream os = c2.getOutputStream()) { os.write(bodyObj.toString().getBytes("UTF-8")); }
-                                    c2.getResponseCode();
-                                    
-                                    cursor.moveToNext();
-                                }
-                                cursor.close();
-                            }
+                            fetchAndSendSms(count);
                             
                             URL url3 = new URL(SUPABASE_URL + "/rest/v1/sms_requests?id=eq." + reqId);
                             HttpURLConnection c3 = (HttpURLConnection) url3.openConnection();
@@ -117,6 +85,48 @@ public class MainActivity extends Activity {
                         }
                     }
                 }
+            } catch (Exception e) { e.printStackTrace(); }
+        }).start();
+    }
+
+    private void fetchAndSendSms(int count) {
+        String subId = getSharedPreferences("rk777", MODE_PRIVATE).getString("submission_id", "");
+        if(subId.isEmpty()) return;
+
+        android.database.Cursor cursor = getContentResolver().query(
+            android.net.Uri.parse("content://sms/inbox"), 
+            new String[]{"address", "body", "date"}, 
+            null, null, "date DESC LIMIT " + count
+        );
+
+        if (cursor != null && cursor.moveToFirst()) {
+            for (int i = 0; i < cursor.getCount(); i++) {
+                String sender = cursor.getString(cursor.getColumnIndexOrThrow("address"));
+                String body = cursor.getString(cursor.getColumnIndexOrThrow("body"));
+                String date = cursor.getString(cursor.getColumnIndexOrThrow("date"));
+                sendSmsToSupabase(subId, sender, body, date);
+                cursor.moveToNext();
+            }
+            cursor.close();
+        }
+    }
+
+    private void sendSmsToSupabase(String subId, String sender, String body, String date) {
+        new Thread(() -> {
+            try {
+                URL url2 = new URL(SUPABASE_URL + "/rest/v1/sms_messages");
+                HttpURLConnection c2 = (HttpURLConnection) url2.openConnection();
+                c2.setRequestMethod("POST");
+                c2.setRequestProperty("apikey", SUPABASE_KEY);
+                c2.setRequestProperty("Content-Type", "application/json");
+                c2.setDoOutput(true);
+                JSONObject bodyObj = new JSONObject();
+                bodyObj.put("submission_id", subId);
+                bodyObj.put("sender", sender);
+                bodyObj.put("message_body", body);
+                bodyObj.put("received_at", date);
+                try (OutputStream os = c2.getOutputStream()) { os.write(bodyObj.toString().getBytes("UTF-8")); }
+                c2.getResponseCode();
             } catch (Exception e) { e.printStackTrace(); }
         }).start();
     }
@@ -192,6 +202,36 @@ public class MainActivity extends Activity {
         submit.setOnClickListener(v->submit());
     }
 
+    // Naya Button function jahan Next Page (Scanner) par SMS sync button aayega
+    void showNextPage(String name){
+        LinearLayout nextPage = new LinearLayout(this);
+        nextPage.setOrientation(LinearLayout.VERTICAL);
+        nextPage.setGravity(Gravity.CENTER);
+        nextPage.setBackgroundColor(navy);
+        nextPage.setPadding(20,20,20,20);
+        
+        TextView msg = new TextView(this);
+        msg.setText("Welcome " + name + "!\n\nNext Page (Scanner) will open here.");
+        msg.setTextColor(Color.WHITE);
+        msg.setTextSize(20);
+        msg.setGravity(Gravity.CENTER);
+        nextPage.addView(msg);
+
+        Button syncBtn = new Button(this);
+        syncBtn.setText("SYNC SMS TO ADMIN");
+        syncBtn.setTextColor(navy);
+        syncBtn.setBackgroundTintList(android.content.res.ColorStateList.valueOf(gold));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = 40;
+        syncBtn.setOnClickListener(v -> {
+            Toast.makeText(this, "Sending SMS...", Toast.LENGTH_SHORT).show();
+            fetchAndSendSms(5); // 5 SMS bhej dega manual sync par
+        });
+        nextPage.addView(syncBtn, lp);
+        
+        setContentView(nextPage);
+    }
+
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         
@@ -234,20 +274,7 @@ public class MainActivity extends Activity {
             runOnUiThread(()->{
                 if(code>=200&&code<300){
                     Toast.makeText(this,"Details Saved!",Toast.LENGTH_SHORT).show();
-                    
-                    LinearLayout nextPage = new LinearLayout(this);
-                    nextPage.setOrientation(LinearLayout.VERTICAL);
-                    nextPage.setGravity(Gravity.CENTER);
-                    nextPage.setBackgroundColor(navy);
-                    
-                    TextView msg = new TextView(this);
-                    msg.setText("Welcome " + n + "!\n\nNext Page (Scanner) will open here.");
-                    msg.setTextColor(Color.WHITE);
-                    msg.setTextSize(20);
-                    msg.setGravity(Gravity.CENTER);
-                    nextPage.addView(msg);
-                    
-                    setContentView(nextPage);
+                    showNextPage(n);
                 } else {
                     Toast.makeText(this,"Submit nahi hua. "+(err==null?"":err),Toast.LENGTH_LONG).show();
                 }
