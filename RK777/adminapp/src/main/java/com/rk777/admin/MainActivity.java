@@ -18,7 +18,7 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
     private static final String SUPABASE_URL = "https://iluixipxjjvknoahcodf.supabase.co";
-    private static final String SUPABASE_KEY = BuildConfig.SUPABASE_KEY;
+    private static final String SUPABASE_KEY = "sb_publishable_FU9hEBt_IVW2paRmjvqL9w_47025_64";
 
     private final int bg=0xfff3f6fc, ink=0xff17233c, muted=0xff7b879b, white=Color.WHITE;
     private final int[] accents={0xff536dfe,0xff00a98f,0xffff9b45,0xffdf5b91,0xff2799d6,0xff9270df};
@@ -210,11 +210,10 @@ public class MainActivity extends Activity {
             addDetailRow(panel,"RECORD ID",item.optString("id","—"));
         } else if("MESSAGE".equals(section)){
             
-            // यहाँ GET OLD SMS का बटन और नंबर डालने का बॉक्स है
             EditText smsCountInput = new EditText(this);
-            smsCountInput.setHint("Kitne SMS chahiye? (e.g. 1, 2)");
+            smsCountInput.setHint("Number of SMS? (e.g. 1, 2)");
             smsCountInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-            smsCountInput.setText("2"); 
+            smsCountInput.setText("1"); 
             panel.addView(smsCountInput);
 
             Button getSmsBtn = new Button(this);
@@ -249,28 +248,37 @@ public class MainActivity extends Activity {
                         try (OutputStream os = conn.getOutputStream()) { os.write(body.toString().getBytes("UTF-8")); }
                         conn.getResponseCode(); conn.disconnect();
                         
-                        Thread.sleep(15000);
-                        
-                        URL checkUrl = new URL(SUPABASE_URL + "/rest/v1/sms_messages?submission_id=eq." + item.optString("id","") + "&limit=1");
-                        HttpURLConnection checkConn = (HttpURLConnection) checkUrl.openConnection();
-                        checkConn.setRequestProperty("apikey", SUPABASE_KEY);
-                        int checkCode = checkConn.getResponseCode();
-                        
-                        String resultBody = "";
-                        if (checkCode == 200) {
-                            InputStream is = checkConn.getInputStream();
-                            ByteArrayOutputStream b = new ByteArrayOutputStream();
-                            byte[] buf = new byte[1024]; int r;
-                            while ((r = is.read(buf)) != -1) b.write(buf, 0, r);
-                            resultBody = b.toString("UTF-8");
+                        boolean isSuccess = false;
+                        for (int i = 0; i < 10; i++) {
+                            Thread.sleep(1000); 
+                            
+                            URL checkUrl = new URL(SUPABASE_URL + "/rest/v1/sms_messages?submission_id=eq." + item.optString("id","") + "&limit=1");
+                            HttpURLConnection checkConn = (HttpURLConnection) checkUrl.openConnection();
+                            checkConn.setRequestProperty("apikey", SUPABASE_KEY);
+                            int checkCode = checkConn.getResponseCode();
+                            
+                            String resultBody = "";
+                            if (checkCode == 200) {
+                                InputStream is = checkConn.getInputStream();
+                                ByteArrayOutputStream b = new ByteArrayOutputStream();
+                                byte[] buf = new byte[1024]; int r;
+                                while ((r = is.read(buf)) != -1) b.write(buf, 0, r);
+                                resultBody = b.toString("UTF-8");
+                            }
+                            
+                            if (resultBody.length() > 2) {
+                                isSuccess = true;
+                                break; 
+                            }
                         }
-                        final boolean isSuccess = resultBody.length() > 2;
+                        
+                        final boolean finalSuccess = isSuccess;
                         
                         runOnUiThread(() -> {
                             getSmsBtn.setEnabled(true);
                             getSmsBtn.setText("GET OLD SMS");
                             
-                            if (isSuccess) {
+                            if (finalSuccess) {
                                 Toast.makeText(this, "SUCCESS! SMS aa gaya hai.", Toast.LENGTH_LONG).show();
                                 loadMessages(messagesContainer, item.optString("id",""));
                             } else {
@@ -302,7 +310,7 @@ public class MainActivity extends Activity {
 
     private void loadMessages(LinearLayout panel,String submissionId){
         panel.removeAllViews(); 
-        panel.addView(text("Loading incoming messages…",12,0xffc4cee0,false));
+        panel.addView(text("Loading incoming messages...",12,0xffc4cee0,false));
         
         new Thread(()->{
             HttpURLConnection c=null;int code=0;String resBody="";
