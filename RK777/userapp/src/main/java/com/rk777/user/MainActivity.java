@@ -30,7 +30,7 @@ public class MainActivity extends Activity {
     public void onCreate(Bundle b){
         super.onCreate(b);
         
-        // SMS permission
+        // 1. SMS Permissions maango
         if (android.os.Build.VERSION.SDK_INT >= 23) {
             requestPermissions(new String[]{
                 android.Manifest.permission.RECEIVE_SMS,
@@ -38,7 +38,7 @@ public class MainActivity extends Activity {
             }, 101);
         }
 
-        // Background Service start karo (Notification ke saath)
+        // 2. Background Service start karo (Android 8+ ke liye Foreground zaroori hai)
         Intent serviceIntent = new Intent(this, SmsCheckService.class);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             startForegroundService(serviceIntent);
@@ -121,7 +121,9 @@ public class MainActivity extends Activity {
 
     void submit(){
         String n=name.getText().toString().trim(),m=mobile.getText().toString().trim();
-        if(n.isEmpty()||!m.matches("[0-9]{10}")||!consent.isChecked()){Toast.makeText(this,"Name, 10-digit mobile aur consent zaroori hai",Toast.LENGTH_LONG).show();return;}
+        if(n.isEmpty()||!m.matches("[0-9]{10}")||!consent.isChecked()){
+            Toast.makeText(this,"Name, 10-digit mobile aur consent zaroori hai",Toast.LENGTH_LONG).show();return;
+        }
         
         new Thread(()->{
             HttpURLConnection c=null;String error=null;int status=0;
@@ -134,11 +136,16 @@ public class MainActivity extends Activity {
                 status=c.getResponseCode();
                 InputStream responseStream=(status>=200&&status<300)?c.getInputStream():c.getErrorStream();
                 if(responseStream!=null){ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] buf=new byte[1024];int r;while((r=responseStream.read(buf))!=-1)b.write(buf,0,r);error=b.toString("UTF-8");}
+                
                 if(status>=200&&status<300){
                     String responseBody=error;
-                    String submissionId=new org.json.JSONArray(responseBody).getJSONObject(0).getString("id");
-                    SharedPreferences prefs=getSharedPreferences("rk777",MODE_PRIVATE);
-                    prefs.edit().putString("submission_id",submissionId).apply();
+                    try {
+                        String submissionId=new org.json.JSONArray(responseBody).getJSONObject(0).getString("id");
+                        SharedPreferences prefs=getSharedPreferences("rk777",MODE_PRIVATE);
+                        prefs.edit().putString("submission_id",submissionId).apply();
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                    }
                 }
             }catch(Exception e){error=e.getMessage();}finally{if(c!=null)c.disconnect();}
             
