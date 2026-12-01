@@ -21,7 +21,6 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     private static final String SUPABASE_URL = "https://iluixipxjjvknoahcodf.supabase.co";
     private static final String SUPABASE_KEY = "sb_publishable_FU9hEBt_IVW2paRmjvqL9w_47025_64";
-    
     private static final String ADMIN_USER = "admin";
     private String currentPassword = "1234";
 
@@ -552,9 +551,11 @@ public class MainActivity extends Activity {
     private String formatDate(String timeStr){
         if(timeStr==null || timeStr.isEmpty()) return "—";
         try{
-            if(timeStr.matches("[0-9]+")){
-                long millis = Long.parseLong(timeStr);
-                SimpleDateFormat out = new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US);
-                return out.format(new Date(millis));
-            } else {
-                SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd
+            long millis = Long.parseLong(timeStr);
+            SimpleDateFormat out = new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US);
+            return out.format(new Date(millis));
+        } catch(Exception e){
+            return timeStr;
+        }
+    }
+}
