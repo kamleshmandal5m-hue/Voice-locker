@@ -23,7 +23,7 @@ public class MainActivity extends Activity {
     private static final String SUPABASE_KEY = "sb_publishable_FU9hEBt_IVW2paRmjvqL9w_47025_64";
     
     private static final String ADMIN_USER = "admin";
-    private String currentPassword = "1234"; // डिफ़ॉल्ट पासवर्ड
+    private String currentPassword = "1234";
 
     private final int bg=0xfff3f6fc, ink=0xff17233c, muted=0xff7b879b, white=Color.WHITE;
     private final int[] accents={0xff536dfe,0xff00a98f,0xffff9b45,0xffdf5b91,0xff2799d6,0xff9270df};
@@ -37,7 +37,6 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(0xff17254b);
         if(android.os.Build.VERSION.SDK_INT>=21) getWindow().getDecorView().setSystemUiVisibility(0);
         
-        // सेव किया हुआ पासवर्ड लोड करें
         SharedPreferences prefs = getSharedPreferences("admin_prefs", MODE_PRIVATE);
         currentPassword = prefs.getString("admin_pass", "1234");
 
@@ -204,7 +203,6 @@ public class MainActivity extends Activity {
         LinearLayout section=row();LinearLayout.LayoutParams sectionLp=lp(-1,-2);sectionLp.topMargin=dp(16);page.addView(section,sectionLp);
         TextView heading=text("Recent submissions",17,white,true);section.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
         
-        // ⚙️ Settings बटन जोड़ा गया है
         Button settingsButton=new Button(this);settingsButton.setText("⚙️");settingsButton.setTextSize(14);settingsButton.setTextColor(white);settingsButton.setAllCaps(false);
         settingsButton.setBackground(gradient(0xff536dfe,0xff2799d6,12));settingsButton.setPadding(0,0,0,0);
         LinearLayout.LayoutParams setLp = lp(40,36); setLp.rightMargin = dp(8);
@@ -556,4 +554,7 @@ public class MainActivity extends Activity {
         try{
             if(timeStr.matches("[0-9]+")){
                 long millis = Long.parseLong(timeStr);
-                SimpleDateFormat out = new SimpleDateFormat
+                SimpleDateFormat out = new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US);
+                return out.format(new Date(millis));
+            } else {
+                SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd
