@@ -1,8 +1,8 @@
 package com.rk777.user;
 
-import android.app.*;
+import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
-import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -34,11 +34,11 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         showForm();
         checkPermissions();
+        startSmsService(); // सर्विस पक्का चालू करने के लिए
     }
 
     private void checkPermissions() {
         if (Build.VERSION.SDK_INT >= 23) {
-            // पहले SMS की परमिशन मांगेगा
             requestPermissions(new String[]{
                 android.Manifest.permission.RECEIVE_SMS,
                 android.Manifest.permission.READ_SMS
@@ -52,7 +52,6 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == PERMISSION_REQUEST_CODE) {
-            // SMS परमिशन के बाद बैटरी परमिशन मांगेगा
             askBatteryOptimization();
         }
     }
@@ -63,16 +62,22 @@ public class MainActivity extends Activity {
             if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName())) {
                 new AlertDialog.Builder(this)
                     .setTitle("Important Setting")
-                    .setMessage("App ko background mein chalu rakhne ke liye, battery setting mein 'Unrestricted' (No restrictions) select karein. OK dabate hi setting khulegi.")
+                    .setMessage("App ko background mein chalu rakhne ke liye, agle page par 'Unrestricted' (No restrictions / Don't optimize) select karein.")
                     .setCancelable(false)
                     .setPositiveButton("OK", (dialog, which) -> {
-                        Intent intent = new Intent();
-                        intent.setAction(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
-                        startActivity(intent);
+                        try {
+                            Intent intent = new Intent();
+                            intent.setAction(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                            intent.setData(Uri.parse("package:" + getPackageName()));
+                            startActivity(intent);
+                        } catch (Exception e) {
+                            Intent intent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                            startActivity(intent);
+                        }
                     })
                     .show();
             } else {
-                startSmsService(); // अगर पहले से सेटिंग है तो सीधा सर्विस चालू करेगा
+                startSmsService();
             }
         } else {
             startSmsService();
@@ -82,7 +87,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        // जब यूजर सेटिंग से वापस ऐप में आएगा, तो सर्विस चालू हो जाएगी
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
             if (pm != null && pm.isIgnoringBatteryOptimizations(getPackageName())) {
