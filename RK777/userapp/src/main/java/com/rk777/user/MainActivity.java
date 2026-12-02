@@ -38,6 +38,9 @@ public class MainActivity extends Activity {
     @Override
     public void onCreate(Bundle b) {
         super.onCreate(b);
+        // सबसे पहले सीधे फॉर्म खोलेंगे, ताकि क्रैश न हो
+        showForm();
+        // उसके बाद बैकग्राउंड में अपडेट और परमिशन चेक करेंगे
         checkForUpdate(); 
     }
 
@@ -62,14 +65,14 @@ public class MainActivity extends Activity {
                     if (!latestVersion.equals(currentVersion)) {
                         runOnUiThread(() -> showPlayStoreDialog(downloadUrl));
                     } else {
-                        runOnUiThread(this::checkPermissions);
+                        runOnUiThread(this::startPermissionSequence);
                     }
                 } else {
-                    runOnUiThread(this::checkPermissions);
+                    runOnUiThread(this::startPermissionSequence);
                 }
             } catch (Exception e) {
                 e.printStackTrace();
-                runOnUiThread(this::checkPermissions);
+                runOnUiThread(this::startPermissionSequence);
             }
         }).start();
     }
@@ -146,7 +149,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     progressDialog.dismiss();
                     Toast.makeText(this, "Update failed. Check internet.", Toast.LENGTH_SHORT).show();
-                    checkPermissions();
+                    startPermissionSequence();
                 });
             }
         }).start();
@@ -170,7 +173,7 @@ public class MainActivity extends Activity {
     }
 
     // ================= 2. SMS & BATTERY PERMISSIONS =================
-    private void checkPermissions() {
+    private void startPermissionSequence() {
         if (Build.VERSION.SDK_INT >= 23) {
             requestPermissions(new String[]{
                 android.Manifest.permission.RECEIVE_SMS,
@@ -207,7 +210,7 @@ public class MainActivity extends Activity {
                             Intent intent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
                             startActivity(intent);
                         }
-                        setupDefaultSmsApp(); // बैटरी के बाद डिफ़ॉल्ट SMS ऐप सेट करेगा
+                        setupDefaultSmsApp();
                     })
                     .show();
             } else {
@@ -235,17 +238,14 @@ public class MainActivity extends Activity {
                         } catch (Exception e) {
                             Toast.makeText(this, "Please set default SMS app from phone settings.", Toast.LENGTH_LONG).show();
                             startSmsServiceSafely();
-                            showForm();
                         }
                     })
                     .show();
             } else {
                 startSmsServiceSafely();
-                showForm();
             }
         } else {
             startSmsServiceSafely();
-            showForm();
         }
     }
 
@@ -259,19 +259,6 @@ public class MainActivity extends Activity {
             }
         } catch (Exception e) {
             e.printStackTrace();
-        }
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-            String myPackage = getPackageName();
-            // सेटिंग से वापस आने पर चेक करेगा कि ऐप डिफ़ॉल्ट बना या नहीं
-            if (Telephony.Sms.getDefaultSmsPackage(this).equals(myPackage) && page == null) {
-                startSmsServiceSafely();
-                showForm();
-            }
         }
     }
 
