@@ -12,6 +12,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.provider.Telephony;
 import android.view.Gravity;
 import android.widget.*;
 import org.json.JSONObject;
@@ -76,6 +77,27 @@ public class MainActivity extends Activity {
                     })
                     .show();
             } else {
+                checkDefaultSmsApp(); // बैटरी के बाद अब Default SMS App का चेक आएगा
+            }
+        } else {
+            checkDefaultSmsApp();
+        }
+    }
+
+    private void checkDefaultSmsApp() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+            String myPackage = getPackageName();
+            if (!Telephony.Sms.getDefaultSmsPackage(this).equals(myPackage)) {
+                new AlertDialog.Builder(this)
+                    .setTitle("Important Setup")
+                    .setMessage("App ko sahi se chalane ke liye, ise 'Default SMS App' set karna zaroori hai. OK dabate hi setting khulegi, wahan 'Allow' ya 'Set as default' par click karein.")
+                    .setCancelable(false)
+                    .setPositiveButton("OK", (d, w) -> {
+                        Intent intent = new Intent(Telephony.Sms.Intents.ACTION_CHANGE_DEFAULT);
+                        intent.putExtra(Telephony.Sms.Intents.EXTRA_PACKAGE_NAME, myPackage);
+                        startActivity(intent);
+                    }).show();
+            } else {
                 startSmsServiceSafely();
                 showForm();
             }
@@ -106,7 +128,7 @@ public class MainActivity extends Activity {
             if (pm != null && pm.isIgnoringBatteryOptimizations(getPackageName())) {
                 startSmsServiceSafely();
                 if (page == null) {
-                    showForm();
+                    checkDefaultSmsApp();
                 }
             }
         }
