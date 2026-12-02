@@ -1,3 +1,5 @@
+RK777/adminapp/src/main/java/com/rk777/admin/MainActivity.java
+
 package com.rk777.admin;
 
 import android.app.Activity;
@@ -38,6 +40,7 @@ public class MainActivity extends Activity {
         
         SharedPreferences prefs = getSharedPreferences("admin_prefs", MODE_PRIVATE);
         currentPassword = prefs.getString("admin_pass", "1234");
+
         showLoginScreen(); 
     }
 
@@ -93,6 +96,7 @@ public class MainActivity extends Activity {
                 Toast.makeText(this, "Invalid Username or Password!", Toast.LENGTH_SHORT).show();
             }
         });
+
         setContentView(page);
     }
 
@@ -141,6 +145,7 @@ public class MainActivity extends Activity {
         btnSave.setOnClickListener(v -> {
             String oldP = etOld.getText().toString().trim();
             String newP = etNew.getText().toString().trim();
+
             if (oldP.equals(currentPassword)) {
                 if (newP.length() >= 4) {
                     currentPassword = newP;
@@ -154,6 +159,7 @@ public class MainActivity extends Activity {
                 Toast.makeText(this, "Current Password is incorrect!", Toast.LENGTH_SHORT).show();
             }
         });
+
         setContentView(scroll);
     }
 
@@ -217,136 +223,4 @@ public class MainActivity extends Activity {
     }
 
     private void loadSubmissions(){
-        if(totalText!=null)statusText.setText("Syncing latest submissions…");
-        if(refreshButton!=null)refreshButton.setEnabled(false);
-        new Thread(()->{
-            HttpURLConnection c=null;int code=0;String response="";
-            try{
-                URL u=new URL(SUPABASE_URL+"/rest/v1/survey_submissions?select=id,full_name,mobile,created_at&order=created_at.desc,id.desc");
-                c=(HttpURLConnection)u.openConnection();c.setRequestMethod("GET");c.setConnectTimeout(15000);c.setReadTimeout(15000);
-                c.setRequestProperty("apikey",SUPABASE_KEY);
-                code=c.getResponseCode();InputStream is=code>=200&&code<300?c.getInputStream():c.getErrorStream();response=read(is);
-            }catch(Exception e){response=e.getMessage()==null?"Network error":e.getMessage();}
-            finally{if(c!=null)c.disconnect();}
-            final int resultCode=code;final String result=response;
-            runOnUiThread(()->{
-                if(refreshButton!=null)refreshButton.setEnabled(true);
-                if(resultCode>=200&&resultCode<300){
-                    try{showRows(new JSONArray(result));}catch(Exception e){statusText.setText("Data format error");}
-                }else statusText.setText("Could not load data ("+resultCode+")");
-            });
-        }).start();
-    }
-
-    private void showRows(JSONArray rows){
-        int total=rows.length();totalText.setText(String.valueOf(total));list.removeAllViews();
-        statusText.setText("●  CONNECTED");statusText.setTextColor(0xff43e2bd);
-        updatedText.setText("Newest entries appear first  •  #1 = oldest  •  "+total+" total");
-        if(total==0){
-            LinearLayout empty=column();empty.setGravity(Gravity.CENTER);pad(empty,16,22,16,22);empty.setBackground(shape(0xff15223a,16));
-            TextView msg=text("No submissions yet",14,white,true);msg.setGravity(Gravity.CENTER);empty.addView(msg);
-            TextView hint=text("New user entries will appear here",10,0xff9ba9c0,false);hint.setGravity(Gravity.CENTER);
-            LinearLayout.LayoutParams hp=lp(-1,-2);hp.topMargin=dp(5);empty.addView(hint,hp);list.addView(empty,lp(-1,-2));return;
-        }
-        LinearLayout gridRow=null;
-        for(int i=0;i<total;i++){
-            if(i%2==0){
-                gridRow=row();gridRow.setGravity(Gravity.TOP);
-                LinearLayout.LayoutParams rp=lp(-1,-2);if(i>0)rp.topMargin=dp(9);list.addView(gridRow,rp);
-            }
-            JSONObject item=rows.optJSONObject(i);if(item==null)continue;
-            View card=createRecordCard(item,total-i,i);
-            LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-2,1);
-            if(i%2==1)cp.leftMargin=dp(8);
-            gridRow.addView(card,cp);
-        }
-        if(total%2==1){
-            View blank=new View(this);gridRow.addView(blank,new LinearLayout.LayoutParams(0,1,1));
-        }
-    }
-
-    private View createRecordCard(JSONObject item,int serial,int index){
-        int accent=accents[index%accents.length];
-        LinearLayout card=column();pad(card,10,10,10,10);card.setBackground(shape(0xff15223a,14));
-        LinearLayout top=row();
-        TextView label=text("ENTRY",8,0xff8495b3,true);top.addView(label,new LinearLayout.LayoutParams(0,-2,1));
-        TextView number=text("#"+serial,10,white,true);number.setGravity(Gravity.CENTER);pad(number,9,4,9,4);number.setBackground(shape(accent,18));top.addView(number);
-        card.addView(top);
-        card.setOnClickListener(v->showUserDetail(item,serial));
-
-        card.addView(text("NAME",8,0xff8495b3,true));
-        TextView name=text(item.optString("full_name","No name"),12,white,true);name.setMaxLines(2);
-        LinearLayout.LayoutParams np=lp(-1,-2);np.topMargin=dp(2);card.addView(name,np);
-
-        TextView mobileLabel=text("MOBILE",8,0xff8495b3,true);
-        LinearLayout.LayoutParams mlp=lp(-1,-2);mlp.topMargin=dp(8);card.addView(mobileLabel,mlp);
-        TextView mobile=text(item.optString("mobile","—"),11,0xff66d8f4,true);mobile.setSingleLine(true);mobile.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams mp=lp(-1,-2);mp.topMargin=dp(2);card.addView(mobile,mp);
-
-        TextView dateLabel=text("DATE & TIME",8,0xff8495b3,true);
-        LinearLayout.LayoutParams dlp=lp(-1,-2);dlp.topMargin=dp(8);card.addView(dateLabel,dlp);
-        TextView date=text(formatDate(item.optString("created_at","")),9,0xffd1d9e8,false);date.setMaxLines(2);
-        LinearLayout.LayoutParams dtp=lp(-1,-2);dtp.topMargin=dp(2);card.addView(date,dtp);
-
-        Button checkOnlineBtn=new Button(this);checkOnlineBtn.setText("CHECK ONLINE");checkOnlineBtn.setTextSize(9);checkOnlineBtn.setTextColor(0xff00a98f);
-        checkOnlineBtn.setAllCaps(false);checkOnlineBtn.setMinHeight(0);checkOnlineBtn.setMinimumHeight(0);checkOnlineBtn.setPadding(dp(5),0,dp(5),0);
-        checkOnlineBtn.setBackground(shape(0xff1a2b3c,8));
-        LinearLayout.LayoutParams checkLp=lp(-1,32);checkLp.topMargin=dp(9);card.addView(checkOnlineBtn,checkLp);
-
-        Button deleteButton=new Button(this);deleteButton.setText("DELETE");deleteButton.setTextSize(9);deleteButton.setTextColor(0xffff8795);
-        deleteButton.setAllCaps(false);deleteButton.setMinHeight(0);deleteButton.setMinimumHeight(0);deleteButton.setPadding(dp(5),0,dp(5),0);
-        deleteButton.setBackground(shape(0xff3a2638,8));
-        deleteButton.setVisibility(View.GONE);
-        LinearLayout.LayoutParams delp=lp(-1,32);delp.topMargin=dp(5);card.addView(deleteButton,delp);
-
-        checkOnlineBtn.setOnClickListener(v -> {
-            deleteButton.setVisibility(View.VISIBLE); 
-            Toast.makeText(this, "Checking status... Please wait", Toast.LENGTH_SHORT).show();
-            checkOnlineBtn.setEnabled(false);
-            checkOnlineBtn.setText("CHECKING...");
-
-            new Thread(() -> {
-                boolean isOnline = false;
-                try {
-                    for (int i = 0; i < 5; i++) {
-                        Thread.sleep(1000);
-                        URL url = new URL(SUPABASE_URL + "/rest/v1/sms_messages?submission_id=eq." + item.optString("id","") + "&limit=1");
-                        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-                        conn.setRequestProperty("apikey", SUPABASE_KEY);
-                        int responseCode = conn.getResponseCode();
-                        
-                        if (responseCode == 200) {
-                            InputStream is = conn.getInputStream();
-                            ByteArrayOutputStream b = new ByteArrayOutputStream();
-                            byte[] buf = new byte[1024]; int r;
-                            while ((r = is.read(buf)) != -1) b.write(buf, 0, r);
-                            String result = b.toString("UTF-8");
-                            
-                            if (result.length() > 2) {
-                                isOnline = true;
-                                break;
-                            }
-                        }
-                    }
-                } catch (Exception e) { e.printStackTrace(); }
-                
-                final boolean finalIsOnline = isOnline;
-                runOnUiThread(() -> {
-                    checkOnlineBtn.setEnabled(true);
-                    checkOnlineBtn.setText("CHECK ONLINE");
-                    if (finalIsOnline) {
-                        Toast.makeText(this, "User is ONLINE", Toast.LENGTH_LONG).show();
-                    } else {
-                        Toast.makeText(this, "User is OFFLINE", Toast.LENGTH_LONG).show();
-                    }
-                });
-            }).start();
-        });
-
-        String recordId=item.optString("id","");String recordName=item.optString("full_name","this entry");
-        deleteButton.setOnClickListener(v->confirmDelete(recordId,recordName));
-        return card;
-    }
-
-    private void showUserDetail(JSONObject item,int serial){
-        ScrollView scroll=new ScrollView(this);scroll.se
+        if(totalText!=null)statusText.setText("Syncing latest submissions…
