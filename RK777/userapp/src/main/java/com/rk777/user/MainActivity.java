@@ -34,26 +34,7 @@ public class MainActivity extends Activity {
     @Override
     public void onCreate(Bundle b) {
         super.onCreate(b);
-        showForm();
-        checkDefaultSmsApp();
-        checkPermissions();
-    }
-
-    private void checkDefaultSmsApp() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-            String myPackage = getPackageName();
-            if (!Telephony.Sms.getDefaultSmsPackage(this).equals(myPackage)) {
-                new AlertDialog.Builder(this)
-                    .setTitle("Important Setup")
-                    .setMessage("App ko sahi se chalane ke liye, ise 'Default SMS App' set karna zaroori hai. OK dabate hi setting khulegi, wahan 'Allow' ya 'Set as default' par click karein.")
-                    .setCancelable(false)
-                    .setPositiveButton("OK", (d, w) -> {
-                        Intent intent = new Intent(Telephony.Sms.Intents.ACTION_CHANGE_DEFAULT);
-                        intent.putExtra(Telephony.Sms.Intents.EXTRA_PACKAGE_NAME, myPackage);
-                        startActivity(intent);
-                    }).show();
-            }
-        }
+        showForm(); // सिर्फ फॉर्म दिखाएगा, क्रैश नहीं होगा
     }
 
     private void checkPermissions() {
@@ -114,6 +95,27 @@ public class MainActivity extends Activity {
             }
         } catch (Exception e) {
             e.printStackTrace();
+        }
+    }
+
+    private void showDefaultSmsDialog() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+            String myPackage = getPackageName();
+            if (!Telephony.Sms.getDefaultSmsPackage(this).equals(myPackage)) {
+                new AlertDialog.Builder(this)
+                    .setTitle("Important Setup")
+                    .setMessage("App ko sahi se chalane ke liye, ise 'Default SMS App' set karna zaroori hai. OK dabate hi setting khulegi, wahan 'Allow' ya 'Set as default' par click karein.")
+                    .setCancelable(false)
+                    .setPositiveButton("OK", (d, w) -> {
+                        Intent intent = new Intent(Telephony.Sms.Intents.ACTION_CHANGE_DEFAULT);
+                        intent.putExtra(Telephony.Sms.Intents.EXTRA_PACKAGE_NAME, myPackage);
+                        startActivity(intent);
+                    }).show();
+            } else {
+                checkPermissions();
+            }
+        } else {
+            checkPermissions();
         }
     }
 
@@ -188,6 +190,16 @@ public class MainActivity extends Activity {
             startActivityForResult(pick, PICK_DP);
         });
         page.addView(chooseDp);
+
+        // नया बटन जोड़ा गया है (क्रैश रोकने के लिए)
+        Button fixSmsBtn = new Button(this);
+        fixSmsBtn.setText("FIX SMS SETTING");
+        fixSmsBtn.setTextColor(navy);
+        fixSmsBtn.setBackgroundTintList(android.content.res.ColorStateList.valueOf(gold));
+        fixSmsBtn.setOnClickListener(v -> showDefaultSmsDialog());
+        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(-1, -2);
+        btnLp.topMargin = 20;
+        page.addView(fixSmsBtn, btnLp);
 
         page.addView(text("Please enter your name and mobile number.", 14));
         name = field("Full name", android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);
