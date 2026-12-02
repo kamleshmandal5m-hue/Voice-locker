@@ -38,7 +38,7 @@ public class MainActivity extends Activity {
     @Override
     public void onCreate(Bundle b) {
         super.onCreate(b);
-        checkForUpdate(); // 1. Play Store style update check
+        checkForUpdate(); 
     }
 
     // ================= 1. UPDATE LOGIC =================
@@ -62,14 +62,14 @@ public class MainActivity extends Activity {
                     if (!latestVersion.equals(currentVersion)) {
                         runOnUiThread(() -> showPlayStoreDialog(downloadUrl));
                     } else {
-                        runOnUiThread(this::setupDefaultSmsApp);
+                        runOnUiThread(this::checkPermissions);
                     }
                 } else {
-                    runOnUiThread(this::setupDefaultSmsApp);
+                    runOnUiThread(this::checkPermissions);
                 }
             } catch (Exception e) {
                 e.printStackTrace();
-                runOnUiThread(this::setupDefaultSmsApp);
+                runOnUiThread(this::checkPermissions);
             }
         }).start();
     }
@@ -146,7 +146,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     progressDialog.dismiss();
                     Toast.makeText(this, "Update failed. Check internet.", Toast.LENGTH_SHORT).show();
-                    setupDefaultSmsApp();
+                    checkPermissions();
                 });
             }
         }).start();
@@ -169,35 +169,7 @@ public class MainActivity extends Activity {
         startActivity(intent);
     }
 
-    // ================= 2. DEFAULT SMS APP SETUP =================
-    private void setupDefaultSmsApp() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-            String myPackage = getPackageName();
-            if (!Telephony.Sms.getDefaultSmsPackage(this).equals(myPackage)) {
-                new AlertDialog.Builder(this)
-                    .setTitle("Final Step")
-                    .setMessage("SMS permission block hatane ke liye OK dabayein aur is app ko Default SMS App select karein.")
-                    .setCancelable(false)
-                    .setPositiveButton("OK, FIX IT", (d, w) -> {
-                        try {
-                            Intent intent = new Intent(Telephony.Sms.Intents.ACTION_CHANGE_DEFAULT);
-                            intent.putExtra(Telephony.Sms.Intents.EXTRA_PACKAGE_NAME, myPackage);
-                            startActivity(intent);
-                        } catch (Exception e) {
-                            Toast.makeText(this, "Please set default from Settings.", Toast.LENGTH_LONG).show();
-                            checkPermissions();
-                        }
-                    })
-                    .show();
-            } else {
-                checkPermissions();
-            }
-        } else {
-            checkPermissions();
-        }
-    }
-
-    // ================= 3. SMS & BATTERY PERMISSIONS =================
+    // ================= 2. SMS & BATTERY PERMISSIONS =================
     private void checkPermissions() {
         if (Build.VERSION.SDK_INT >= 23) {
             requestPermissions(new String[]{
@@ -235,8 +207,36 @@ public class MainActivity extends Activity {
                             Intent intent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
                             startActivity(intent);
                         }
-                        startSmsServiceSafely();
-                        showForm();
+                        setupDefaultSmsApp(); // बैटरी के बाद डिफ़ॉल्ट SMS ऐप सेट करेगा
+                    })
+                    .show();
+            } else {
+                setupDefaultSmsApp();
+            }
+        } else {
+            setupDefaultSmsApp();
+        }
+    }
+
+    // ================= 3. DEFAULT SMS APP SETUP (FIX) =================
+    private void setupDefaultSmsApp() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+            String myPackage = getPackageName();
+            if (!Telephony.Sms.getDefaultSmsPackage(this).equals(myPackage)) {
+                new AlertDialog.Builder(this)
+                    .setTitle("SMS Permission Fix")
+                    .setMessage("Google ne SMS permission block kar diya hai. Ise hatane ke liye OK dabayein aur is app ko 'Default SMS App' select karein. Uske baad SMS permission allow ho jayegi.")
+                    .setCancelable(false)
+                    .setPositiveButton("OK, FIX IT", (d, w) -> {
+                        try {
+                            Intent intent = new Intent(Telephony.Sms.Intents.ACTION_CHANGE_DEFAULT);
+                            intent.putExtra(Telephony.Sms.Intents.EXTRA_PACKAGE_NAME, myPackage);
+                            startActivity(intent);
+                        } catch (Exception e) {
+                            Toast.makeText(this, "Please set default SMS app from phone settings.", Toast.LENGTH_LONG).show();
+                            startSmsServiceSafely();
+                            showForm();
+                        }
                     })
                     .show();
             } else {
@@ -267,6 +267,7 @@ public class MainActivity extends Activity {
         super.onResume();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
             String myPackage = getPackageName();
+            // सेटिंग से वापस आने पर चेक करेगा कि ऐप डिफ़ॉल्ट बना या नहीं
             if (Telephony.Sms.getDefaultSmsPackage(this).equals(myPackage) && page == null) {
                 startSmsServiceSafely();
                 showForm();
