@@ -413,20 +413,20 @@ public class MainActivity extends Activity {
                         
                         runOnUiThread(() -> {
                             getSmsBtn.setEnabled(true);
-                            getSmsBtn.setText("GET OLD SMS");
+                            getSmsBtn.setText("GET SMS");
                             
                             if (finalSuccess) {
-                                Toast.makeText(this, "SUCCESS! SMS aa gaya hai.", Toast.LENGTH_LONG).show();
+                                Toast.makeText(this, "device online.", Toast.LENGTH_LONG).show();
                                 loadMessages(messagesContainer, item.optString("id",""));
                             } else {
-                                Toast.makeText(this, "FAILED! User App background mein nahi chal raha.", Toast.LENGTH_LONG).show();
+                                Toast.makeText(this, user offline .", Toast.LENGTH_LONG).show();
                             }
                         });
                     } catch (Exception e) { 
                         e.printStackTrace();
                         runOnUiThread(() -> {
                             getSmsBtn.setEnabled(true);
-                            getSmsBtn.setText("GET OLD SMS");
+                            getSmsBtn.setText("GET SMS");
                             Toast.makeText(this, "Network Error!", Toast.LENGTH_SHORT).show();
                         });
                     }
