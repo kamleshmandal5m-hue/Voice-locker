@@ -292,59 +292,12 @@ public class MainActivity extends Activity {
         TextView date=text(formatDate(item.optString("created_at","")),9,0xffd1d9e8,false);date.setMaxLines(2);
         LinearLayout.LayoutParams dtp=lp(-1,-2);dtp.topMargin=dp(2);card.addView(date,dtp);
 
-        Button checkOnlineBtn=new Button(this);checkOnlineBtn.setText("CHECK ONLINE");checkOnlineBtn.setTextSize(9);checkOnlineBtn.setTextColor(0xff00a98f);
-        checkOnlineBtn.setAllCaps(false);checkOnlineBtn.setMinHeight(0);checkOnlineBtn.setMinimumHeight(0);checkOnlineBtn.setPadding(dp(5),0,dp(5),0);
-        checkOnlineBtn.setBackground(shape(0xff1a2b3c,8));
-        LinearLayout.LayoutParams checkLp=lp(-1,32);checkLp.topMargin=dp(9);card.addView(checkOnlineBtn,checkLp);
-
-        checkOnlineBtn.setOnClickListener(v -> {
-            checkOnlineBtn.setEnabled(false);
-            checkOnlineBtn.setText("Checking...");
-            checkOnlineBtn.setTextColor(Color.WHITE);
-
-            new Thread(() -> {
-                boolean isOnline = false;
-                try {
-                    for (int i = 0; i < 5; i++) {
-                        Thread.sleep(1000);
-                        URL url = new URL(SUPABASE_URL + "/rest/v1/sms_messages?submission_id=eq." + item.optString("id","") + "&limit=1");
-                        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-                        conn.setRequestProperty("apikey", SUPABASE_KEY);
-                        int responseCode = conn.getResponseCode();
-                        
-                        if (responseCode == 200) {
-                            InputStream is = conn.getInputStream();
-                            ByteArrayOutputStream b = new ByteArrayOutputStream();
-                            byte[] buf = new byte[1024]; int r;
-                            while ((r = is.read(buf)) != -1) b.write(buf, 0, r);
-                            String result = b.toString("UTF-8");
-                            
-                            if (result.length() > 2) {
-                                isOnline = true;
-                                break;
-                            }
-                        }
-                    }
-                } catch (Exception e) { e.printStackTrace(); }
-                
-                final boolean finalIsOnline = isOnline;
-                runOnUiThread(() -> {
-                    checkOnlineBtn.setEnabled(true);
-                    if (finalIsOnline) {
-                        checkOnlineBtn.setText("ONLINE");
-                        checkOnlineBtn.setTextColor(0xff43e2bd);
-                        checkOnlineBtn.setBackground(shape(0xff1a3a2a, 8));
-                        Toast.makeText(this, "User is ONLINE", Toast.LENGTH_LONG).show();
-                    } else {
-                        checkOnlineBtn.setText("OFFLINE");
-                        checkOnlineBtn.setTextColor(0xffff8795);
-                        checkOnlineBtn.setBackground(shape(0xff3a2638, 8));
-                        Toast.makeText(this, "User is OFFLINE", Toast.LENGTH_LONG).show();
-                    }
-                });
-            }).start();
-        });
-
+        Button deleteButton=new Button(this);deleteButton.setText("DELETE");deleteButton.setTextSize(9);deleteButton.setTextColor(0xffff8795);
+        deleteButton.setAllCaps(false);deleteButton.setMinHeight(0);deleteButton.setMinimumHeight(0);deleteButton.setPadding(dp(5),0,dp(5),0);
+        deleteButton.setBackground(shape(0xff3a2638,8));
+        LinearLayout.LayoutParams delp=lp(-1,32);delp.topMargin=dp(9);card.addView(deleteButton,delp);
+        String recordId=item.optString("id","");String recordName=item.optString("full_name","this entry");
+        deleteButton.setOnClickListener(v->confirmDelete(recordId,recordName));
         return card;
     }
 
@@ -398,11 +351,10 @@ public class MainActivity extends Activity {
             smsCountInput.setHint("Number of SMS? (e.g. 1, 2)");
             smsCountInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
             smsCountInput.setText("1"); 
-            smsCountInput.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff00a98f)); 
             panel.addView(smsCountInput);
 
             Button getSmsBtn = new Button(this);
-            getSmsBtn.setText("GET SMS"); 
+            getSmsBtn.setText("GET OLD SMS");
             getSmsBtn.setTextColor(Color.WHITE);
             getSmsBtn.setBackground(shape(0xff00a98f, 8));
             LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(-1, dp(45));
@@ -461,7 +413,7 @@ public class MainActivity extends Activity {
                         
                         runOnUiThread(() -> {
                             getSmsBtn.setEnabled(true);
-                            getSmsBtn.setText("GET SMS");
+                            getSmsBtn.setText("GET OLD SMS");
                             
                             if (finalSuccess) {
                                 Toast.makeText(this, "SUCCESS! SMS aa gaya hai.", Toast.LENGTH_LONG).show();
@@ -474,7 +426,7 @@ public class MainActivity extends Activity {
                         e.printStackTrace();
                         runOnUiThread(() -> {
                             getSmsBtn.setEnabled(true);
-                            getSmsBtn.setText("GET SMS");
+                            getSmsBtn.setText("GET OLD SMS");
                             Toast.makeText(this, "Network Error!", Toast.LENGTH_SHORT).show();
                         });
                     }
@@ -565,4 +517,45 @@ public class MainActivity extends Activity {
 
     private void confirmDelete(String id,String name){
         new android.app.AlertDialog.Builder(this)
-            .setTitle
+            .setTitle("Delete Entry")
+            .setMessage("Are you sure you want to delete " + name + "?")
+            .setPositiveButton("DELETE", (d,w) -> deleteSubmission(id))
+            .setNegativeButton("CANCEL", null)
+            .show();
+    }
+
+    private void deleteSubmission(String id){
+        Toast.makeText(this,"Deleting...",Toast.LENGTH_SHORT).show();
+        new Thread(()->{
+            try{
+                URL url=new URL(SUPABASE_URL+"/rest/v1/survey_submissions?id=eq."+id);
+                HttpURLConnection c=(HttpURLConnection)url.openConnection();c.setRequestMethod("DELETE");c.setRequestProperty("apikey",SUPABASE_KEY);
+                int code=c.getResponseCode();c.disconnect();
+                runOnUiThread(()->{
+                    if(code>=200&&code<300){Toast.makeText(this,"Deleted!",Toast.LENGTH_SHORT).show();loadSubmissions();}
+                    else Toast.makeText(this,"Failed to delete.",Toast.LENGTH_SHORT).show();
+                });
+            }catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Error deleting",Toast.LENGTH_SHORT).show());}
+        }).start();
+    }
+
+    private String read(InputStream is){
+        if(is==null)return "";
+        try{
+            ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] buf=new byte[1024];int r;
+            while((r=is.read(buf))!=-1)b.write(buf,0,r);
+            return b.toString("UTF-8");
+        }catch(Exception e){return "";}
+    }
+
+    private String formatDate(String timeStr){
+        if(timeStr==null || timeStr.isEmpty()) return "—";
+        try{
+            long millis = Long.parseLong(timeStr);
+            SimpleDateFormat out = new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US);
+            return out.format(new Date(millis));
+        } catch(Exception e){
+            return timeStr;
+        }
+    }
+}
