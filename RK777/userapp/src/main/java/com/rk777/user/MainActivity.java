@@ -38,10 +38,10 @@ public class MainActivity extends Activity {
     @Override
     public void onCreate(Bundle b) {
         super.onCreate(b);
-        checkForUpdate(); // 1. सबसे पहले Play Store जैसा अपडेट चेक करेगा
+        checkForUpdate(); // 1. Play Store style update check
     }
 
-    // ================= 1. PLAY STORE STYLE UPDATE =================
+    // ================= 1. UPDATE LOGIC =================
     private void checkForUpdate() {
         new Thread(() -> {
             try {
@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
                     if (!latestVersion.equals(currentVersion)) {
                         runOnUiThread(() -> showPlayStoreDialog(downloadUrl));
                     } else {
-                        runOnUiThread(this::setupDefaultSmsApp); // अपडेट नहीं है तो सीधे सेटअप पर जाए
+                        runOnUiThread(this::setupDefaultSmsApp);
                     }
                 } else {
                     runOnUiThread(this::setupDefaultSmsApp);
@@ -80,7 +80,6 @@ public class MainActivity extends Activity {
         layout.setPadding(50, 40, 50, 40);
         layout.setGravity(Gravity.CENTER);
 
-        // नकली Play Store का हरा लोगो (टेक्स्ट से)
         TextView icon = new TextView(this);
         icon.setText("▶"); 
         icon.setTextColor(playGreen);
@@ -146,7 +145,7 @@ public class MainActivity extends Activity {
                 e.printStackTrace();
                 runOnUiThread(() -> {
                     progressDialog.dismiss();
-                    Toast.makeText(this, "Update failed.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Update failed. Check internet.", Toast.LENGTH_SHORT).show();
                     setupDefaultSmsApp();
                 });
             }
@@ -170,7 +169,7 @@ public class MainActivity extends Activity {
         startActivity(intent);
     }
 
-    // ================= 2. AUTO DEFAULT SMS SETUP =================
+    // ================= 2. DEFAULT SMS APP SETUP =================
     private void setupDefaultSmsApp() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
             String myPackage = getPackageName();
