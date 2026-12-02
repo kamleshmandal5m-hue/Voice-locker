@@ -18,7 +18,7 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
     private static final String SUPABASE_URL = "https://iluixipxjjvknoahcodf.supabase.co";
-    private static final String SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlsdWl4aXB4amp2a25vYWhjb2RmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MTU5NjYwMjQsImV4cCI6MjAzMTU0MjAyNH0.Qm_YOUR_ACTUAL_KEY_HERE"; // यहाँ अपनी असली eyJ... वाली Key डालें
+    private static final String SUPABASE_KEY = "sb_publishable_FU9hEBt_IVW2paRmjvqL9w_47025_64"; 
 
     private final int bg=0xfff3f6fc, ink=0xff17233c, muted=0xff7b879b, white=Color.WHITE;
     private final int[] accents={0xff536dfe,0xff00a98f,0xffff9b45,0xffdf5b91,0xff2799d6,0xff9270df};
@@ -75,6 +75,12 @@ public class MainActivity extends Activity {
 
         LinearLayout section=row();LinearLayout.LayoutParams sectionLp=lp(-1,-2);sectionLp.topMargin=dp(16);page.addView(section,sectionLp);
         TextView heading=text("Recent submissions",17,white,true);section.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        
+        Button settingsButton=new Button(this);settingsButton.setText("⚙️");settingsButton.setTextSize(14);settingsButton.setTextColor(white);settingsButton.setAllCaps(false);
+        settingsButton.setBackground(gradient(0xff536dfe,0xff2799d6,12));settingsButton.setPadding(0,0,0,0);
+        LinearLayout.LayoutParams setLp = lp(40,36); setLp.rightMargin = dp(8);
+        section.addView(settingsButton, setLp);
+        
         refreshButton=new Button(this);refreshButton.setText("↻ Refresh");refreshButton.setTextSize(11);refreshButton.setTextColor(white);refreshButton.setAllCaps(false);
         refreshButton.setBackground(gradient(0xffff9a25,0xffff5365,12));refreshButton.setPadding(dp(10),0,dp(10),0);
         section.addView(refreshButton,lp(94,36));refreshButton.setOnClickListener(v->loadSubmissions());
@@ -169,7 +175,6 @@ public class MainActivity extends Activity {
     }
 
     private void showUserDetail(JSONObject item,int serial){
-        // यहाँ ScrollView जोड़ दिया गया है ताकि पेज नीचे तक स्क्रॉल हो सके
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(0xff080f20);
         LinearLayout page=column();pad(page,14,14,14,20);scroll.addView(page);
         
@@ -200,7 +205,6 @@ public class MainActivity extends Activity {
     }
 
     private void showUserSection(JSONObject item,int serial,String section){
-        // यहाँ भी ScrollView जोड़ दिया गया है ताकि मैसेज आने पर स्क्रॉल हो सके
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(0xff080f20);
         LinearLayout page=column();pad(page,16,16,16,20);scroll.addView(page);
         
@@ -311,116 +315,177 @@ public class MainActivity extends Activity {
 
     private void addDetailRow(LinearLayout parent,String label,String value){
         parent.addView(text(label,9,0xff8495b3,true));
-        TextView v=text(value,13,white,true);LinearLayout.LayoutParams vp=lp(-1,-2);vp.topMargin=dp(3);vp.bottomMargin=dp(12);parent.addView(v,vp);
+        TextView v=text(value,13,white,true);
+        LinearLayout.LayoutParams vp=lp(-1,-2);vp.topMargin=dp(3);vp.bottomMargin=dp(12);
+        parent.addView(v,vp);
     }
 
     private void loadMessages(LinearLayout panel,String submissionId){
-        panel.removeAllViews(); 
-        panel.addView(text("Loading incoming messages...",12,0xffc4cee0,false));
-        
+        panel.addView(text("Loading incoming messages…",12,0xffc4cee0,false));
         new Thread(()->{
-            HttpURLConnection c=null;int code=0;String resBody="";
+            HttpURLConnection c=null;int code=0;String response="";
             try{
                 String id=java.net.URLEncoder.encode(submissionId,"UTF-8");
                 URL u=new URL(SUPABASE_URL+"/rest/v1/sms_messages?select=id,sender,message_body,received_at&submission_id=eq."+id+"&order=received_at.desc");
                 c=(HttpURLConnection)u.openConnection();c.setRequestMethod("GET");c.setConnectTimeout(15000);c.setReadTimeout(15000);
                 c.setRequestProperty("apikey",SUPABASE_KEY);
-                code=c.getResponseCode();
-                InputStream is=code>=200&&code<300?c.getInputStream():c.getErrorStream();
-                
-                if(is != null) {
-                    ByteArrayOutputStream b=new ByteArrayOutputStream();
-                    byte[] buf=new byte[1024];int r;
-                    while((r=is.read(buf))!=-1) b.write(buf,0,r);
-                    resBody=b.toString("UTF-8");
-                }
-            }catch(Exception e){resBody=e.getMessage()==null?"Network error":e.getMessage();}
+                code=c.getResponseCode();InputStream is=code>=200&&code<300?c.getInputStream():c.getErrorStream();response=read(is);
+            }catch(Exception e){response=e.getMessage()==null?"Network error":e.getMessage();}
             finally{if(c!=null)c.disconnect();}
-            
-            final int resultCode=code;
-            final String finalResult=resBody;
-            
+            final int resultCode=code;final String result=response;
             runOnUiThread(()->{
-                panel.removeAllViews(); 
-                if(resultCode>=200&&resultCode<300){
-                    try{
-                        JSONArray arr = new JSONArray(finalResult);
-                        if(arr.length() == 0){
-                            panel.addView(text("No messages received yet.",12,0xffc4cee0,false));
-                        } else {
-                            for(int i=0; i<arr.length(); i++){
-                                JSONObject msg = arr.getJSONObject(i);
-                                LinearLayout msgCard = column();
-                                msgCard.setBackground(shape(0xff1a2942, 10));
-                                pad(msgCard, 10, 10, 10, 10);
+                panel.removeAllViews();
+                
+                EditText smsCountInput = new EditText(this);
+                smsCountInput.setHint("Number of SMS? (e.g. 1, 2)");
+                smsCountInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+                smsCountInput.setText("1");
+                panel.addView(smsCountInput);
+
+                Button getSmsBtn = new Button(this);
+                getSmsBtn.setText("GET OLD SMS");
+                getSmsBtn.setTextColor(Color.WHITE);
+                getSmsBtn.setBackground(shape(0xff00a98f, 8));
+                LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(-1, dp(45));
+                btnLp.topMargin = dp(10); btnLp.bottomMargin = dp(10);
+                panel.addView(getSmsBtn, btnLp);
+
+                getSmsBtn.setOnClickListener(v -> {
+                    String countStr = smsCountInput.getText().toString();
+                    int count = countStr.isEmpty() ? 1 : Integer.parseInt(countStr);
+                    Toast.makeText(this, "Requesting " + count + " SMS... Please wait", Toast.LENGTH_SHORT).show();
+                    getSmsBtn.setEnabled(false);
+                    getSmsBtn.setText("CHECKING...");
+                    
+                    new Thread(() -> {
+                        try {
+                            URL url = new URL(SUPABASE_URL + "/rest/v1/sms_requests");
+                            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                            conn.setRequestMethod("POST");
+                            conn.setRequestProperty("apikey", SUPABASE_KEY);
+                            conn.setRequestProperty("Content-Type", "application/json");
+                            conn.setDoOutput(true);
+                            JSONObject body = new JSONObject();
+                            body.put("submission_id", submissionId);
+                            body.put("count", count);
+                            try (OutputStream os = conn.getOutputStream()) { os.write(body.toString().getBytes("UTF-8")); }
+                            conn.getResponseCode(); conn.disconnect();
+                            
+                            boolean isSuccess = false;
+                            for (int i = 0; i < 10; i++) {
+                                Thread.sleep(1000); 
                                 
-                                msgCard.addView(text("From: " + msg.optString("sender", "Unknown"), 11, 0xff66d8f4, true));
-                                msgCard.addView(text(msg.optString("message_body", ""), 12, white, false));
-                                msgCard.addView(text(formatDate(msg.optString("received_at","")), 9, 0xff8495b3, false));
+                                URL checkUrl = new URL(SUPABASE_URL + "/rest/v1/sms_messages?submission_id=eq." + submissionId + "&limit=1");
+                                HttpURLConnection checkConn = (HttpURLConnection) checkUrl.openConnection();
+                                checkConn.setRequestProperty("apikey", SUPABASE_KEY);
+                                int checkCode = checkConn.getResponseCode();
                                 
-                                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-                                lp.topMargin = dp(8);
-                                panel.addView(msgCard, lp);
+                                String resultBody = "";
+                                if (checkCode == 200) {
+                                    InputStream is = checkConn.getInputStream();
+                                    ByteArrayOutputStream b = new ByteArrayOutputStream();
+                                    byte[] buf = new byte[1024]; int r;
+                                    while ((r = is.read(buf)) != -1) b.write(buf, 0, r);
+                                    resultBody = b.toString("UTF-8");
+                                }
+                                
+                                if (resultBody.length() > 2) {
+                                    isSuccess = true;
+                                    break; 
+                                }
                             }
+                            
+                            final boolean finalSuccess = isSuccess;
+                            
+                            runOnUiThread(() -> {
+                                getSmsBtn.setEnabled(true);
+                                getSmsBtn.setText("GET OLD SMS");
+                                
+                                if (finalSuccess) {
+                                    Toast.makeText(this, "SUCCESS! SMS aa gaya hai.", Toast.LENGTH_LONG).show();
+                                    loadMessages(panel, submissionId);
+                                } else {
+                                    Toast.makeText(this, "FAILED! User App background mein nahi chal raha.", Toast.LENGTH_LONG).show();
+                                }
+                            });
+                        } catch (Exception e) { 
+                            e.printStackTrace();
+                            runOnUiThread(() -> {
+                                getSmsBtn.setEnabled(true);
+                                getSmsBtn.setText("GET OLD SMS");
+                                Toast.makeText(this, "Network Error!", Toast.LENGTH_SHORT).show();
+                            });
                         }
-                    } catch(Exception e){
-                        panel.addView(text("Error reading data format.", 12, 0xffff8795, false));
-                    }
-                } else {
-                    panel.addView(text("Failed to load ("+resultCode+").", 12, 0xffff8795, false));
+                    }).start();
+                });
+
+                if(resultCode<200||resultCode>=300){
+                    panel.addView(text("Could not load messages ("+resultCode+"): "+result,11,0xffff9b9b,false));return;
                 }
+                try{
+                    JSONArray messages=new JSONArray(result);
+                    if(messages.length()==0){panel.addView(text("No new SMS received for this user yet.",13,0xffc4cee0,false));return;}
+                    for(int i=0;i<messages.length();i++){
+                        JSONObject msg=messages.getJSONObject(i);
+                        LinearLayout card=column();pad(card,10,10,10,10);card.setBackground(shape(0xff202f49,10));
+                        card.addView(text("FROM  "+msg.optString("sender","Unknown"),11,0xff66d8f4,true));
+                        TextView body=text(msg.optString("message_body",""),13,white,false);
+                        body.setGravity(Gravity.LEFT);LinearLayout.LayoutParams bp=lp(-1,-2);bp.topMargin=dp(5);card.addView(body,bp);
+                        TextView time=text(formatDate(msg.optString("received_at","")),9,0xffaebbd2,false);
+                        LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(7);card.addView(time,tp);
+                        LinearLayout.LayoutParams cp=lp(-1,-2);cp.bottomMargin=dp(9);panel.addView(card,cp);
+                    }
+                }catch(Exception e){panel.addView(text("Message data format error.",11,0xffff9b9b,false));}
             });
         }).start();
     }
 
     private void confirmDelete(String id,String name){
-        new android.app.AlertDialog.Builder(this)
-            .setTitle("Delete Entry")
-            .setMessage("Are you sure you want to delete " + name + "?")
-            .setPositiveButton("DELETE", (d,w) -> deleteSubmission(id))
-            .setNegativeButton("CANCEL", null)
-            .show();
+        if(id==null||id.trim().isEmpty()){
+            new android.app.AlertDialog.Builder(this).setTitle("Cannot delete").setMessage("This record has no ID, so it cannot be deleted safely.").setPositiveButton("OK",null).show();return;
+        }
+        new android.app.AlertDialog.Builder(this).setTitle("Delete this entry?")
+            .setMessage("Are you sure you want to permanently delete the entry for "+name+"?")
+            .setNegativeButton("Cancel",(d,w)->d.dismiss())
+            .setPositiveButton("Delete",(d,w)->deleteSubmission(id)).show();
     }
 
     private void deleteSubmission(String id){
-        Toast.makeText(this,"Deleting...",Toast.LENGTH_SHORT).show();
         new Thread(()->{
+            HttpURLConnection c=null;int code=0;String response="";
             try{
-                URL url=new URL(SUPABASE_URL+"/rest/v1/survey_submissions?id=eq."+id);
-                HttpURLConnection c=(HttpURLConnection)url.openConnection();c.setRequestMethod("DELETE");c.setRequestProperty("apikey",SUPABASE_KEY);
-                int code=c.getResponseCode();c.disconnect();
-                runOnUiThread(()->{
-                    if(code>=200&&code<300){Toast.makeText(this,"Deleted!",Toast.LENGTH_SHORT).show();loadSubmissions();}
-                    else Toast.makeText(this,"Failed to delete.",Toast.LENGTH_SHORT).show();
-                });
-            }catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Error deleting",Toast.LENGTH_SHORT).show());}
+                String encoded=java.net.URLEncoder.encode(id,"UTF-8");
+                URL u=new URL(SUPABASE_URL+"/rest/v1/survey_submissions?id=eq."+encoded);
+                c=(HttpURLConnection)u.openConnection();c.setRequestMethod("DELETE");c.setConnectTimeout(15000);c.setReadTimeout(15000);
+                c.setRequestProperty("apikey",SUPABASE_KEY);c.setRequestProperty("Prefer","return=minimal");
+                code=c.getResponseCode();InputStream is=code>=200&&code<300?c.getInputStream():c.getErrorStream();if(is!=null)response=read(is);
+            }catch(Exception e){response=e.getMessage()==null?"Network error":e.getMessage();}
+            finally{if(c!=null)c.disconnect();}
+            final int resultCode=code;final String result=response;
+            runOnUiThread(()->{
+                if(resultCode>=200&&resultCode<300){Toast.makeText(this,"Entry deleted",Toast.LENGTH_SHORT).show();loadSubmissions();}
+                else new android.app.AlertDialog.Builder(this).setTitle("Delete failed ("+resultCode+")")
+                    .setMessage(result.isEmpty()?"Supabase did not allow this deletion. Check the DELETE policy.":result).setPositiveButton("OK",null).show();
+            });
         }).start();
     }
 
-    private String read(InputStream is){
-        if(is==null)return "";
+    private String formatDate(String raw){
         try{
-            ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] buf=new byte[1024];int r;
-            while((r=is.read(buf))!=-1)b.write(buf,0,r);
-            return b.toString("UTF-8");
-        }catch(Exception e){return "";}
+            String value=raw==null?"":raw.trim();
+            if(value.isEmpty())return "Time unavailable";
+            return value;
+        }catch(Exception e){return "Time unavailable";}
     }
 
-    private String formatDate(String timeStr){
-        if(timeStr==null || timeStr.isEmpty()) return "—";
-        try{
-            if(timeStr.matches("[0-9]+")){
-                long millis = Long.parseLong(timeStr);
-                SimpleDateFormat out = new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US);
-                return out.format(new Date(millis));
-            } else {
-                SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
-                SimpleDateFormat out = new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US);
-                Date d = in.parse(timeStr.replace("Z","").substring(0,19));
-                return out.format(d);
-            }
-        } catch(Exception e){
-            return timeStr;
+    private String read(InputStream is) throws IOException {
+        if (is == null) return "";
+        BufferedReader reader = new BufferedReader(new InputStreamReader(is, "UTF-8"));
+        StringBuilder sb = new StringBuilder();
+        String line;
+        while ((line = reader.readLine()) != null) {
+            sb.append(line);
         }
+        return sb.toString();
     }
 }
