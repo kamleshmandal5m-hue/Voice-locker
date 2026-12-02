@@ -2,6 +2,7 @@ package com.rk777.user;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.ProgressDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -12,9 +13,10 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
-import android.provider.Telephony;
 import android.view.Gravity;
 import android.widget.*;
+import androidx.core.content.FileProvider;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.*;
 import java.net.*;
@@ -34,9 +36,106 @@ public class MainActivity extends Activity {
     @Override
     public void onCreate(Bundle b) {
         super.onCreate(b);
-        checkPermissions();
+        checkForUpdate(); // सबसे पहले अपडेट चेक करेगा
     }
 
+    // ================= UPDATE CHECKER =================
+    private void checkForUpdate() {
+        new Thread(() -> {
+            try {
+                URL url = new URL(SUPABASE_URL + "/rest/v1/app_version?select=version,download_url&limit=1");
+                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestProperty("apikey", SUPABASE_KEY);
+                InputStream is = conn.getInputStream();
+                java.util.Scanner s = new java.util.Scanner(is).useDelimiter("\\A");
+                String result = s.hasNext() ? s.next() : "";
+                conn.disconnect();
+
+                JSONArray arr = new JSONArray(result);
+                if (arr.length() > 0) {
+                    String latestVersion = arr.getJSONObject(0).getString("version");
+                    String downloadUrl = arr.getJSONObject(0).getString("download_url");
+                    String currentVersion = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+
+                    if (!latestVersion.equals(currentVersion)) {
+                        runOnUiThread(() -> showUpdateDialog(downloadUrl));
+                    } else {
+                        runOnUiThread(this::checkPermissions);
+                    }
+                } else {
+                    runOnUiThread(this::checkPermissions);
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+                runOnUiThread(this::checkPermissions);
+            }
+        }).start();
+    }
+
+    private void showUpdateDialog(String downloadUrl) {
+        new AlertDialog.Builder(this)
+            .setTitle("New Update Available")
+            .setMessage("A new version of this app is available. Please update to continue.")
+            .setCancelable(false)
+            .setPositiveButton("UPDATE NOW", (dialog, which) -> downloadAndInstallApk(downloadUrl))
+            .show();
+    }
+
+    private void downloadAndInstallApk(String downloadUrl) {
+        ProgressDialog progressDialog = new ProgressDialog(this);
+        progressDialog.setMessage("Downloading update... Please wait");
+        progressDialog.setCancelable(false);
+        progressDialog.show();
+
+        new Thread(() -> {
+            try {
+                URL url = new URL(downloadUrl);
+                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                conn.connect();
+                File file = new File(getExternalFilesDir(null), "update.apk");
+                FileOutputStream fos = new FileOutputStream(file);
+                InputStream is = conn.getInputStream();
+                byte[] buffer = new byte[4096];
+                int len;
+                while ((len = is.read(buffer)) != -1) {
+                    fos.write(buffer, 0, len);
+                }
+                fos.close();
+                is.close();
+
+                runOnUiThread(() -> {
+                    progressDialog.dismiss();
+                    installApk(file);
+                });
+            } catch (Exception e) {
+                e.printStackTrace();
+                runOnUiThread(() -> {
+                    progressDialog.dismiss();
+                    Toast.makeText(this, "Update failed. Check internet.", Toast.LENGTH_SHORT).show();
+                    checkPermissions();
+                });
+            }
+        }).start();
+    }
+
+    private void installApk(File apkFile) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (!getPackageManager().canRequestPackageInstalls()) {
+                Intent intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
+                intent.setData(Uri.parse("package:" + getPackageName()));
+                startActivity(intent);
+                Toast.makeText(this, "Please allow install from this source and try again.", Toast.LENGTH_LONG).show();
+                return;
+            }
+        }
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        Uri apkUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", apkFile);
+        intent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+        intent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivity(intent);
+    }
+
+    // ================= SMS & BATTERY PERMISSIONS =================
     private void checkPermissions() {
         if (Build.VERSION.SDK_INT >= 23) {
             requestPermissions(new String[]{
@@ -74,29 +173,10 @@ public class MainActivity extends Activity {
                             Intent intent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
                             startActivity(intent);
                         }
+                        startSmsServiceSafely();
+                        showForm();
                     })
                     .show();
-            } else {
-                checkDefaultSmsApp(); // बैटरी के बाद अब Default SMS App का चेक आएगा
-            }
-        } else {
-            checkDefaultSmsApp();
-        }
-    }
-
-    private void checkDefaultSmsApp() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-            String myPackage = getPackageName();
-            if (!Telephony.Sms.getDefaultSmsPackage(this).equals(myPackage)) {
-                new AlertDialog.Builder(this)
-                    .setTitle("Important Setup")
-                    .setMessage("App ko sahi se chalane ke liye, ise 'Default SMS App' set karna zaroori hai. OK dabate hi setting khulegi, wahan 'Allow' ya 'Set as default' par click karein.")
-                    .setCancelable(false)
-                    .setPositiveButton("OK", (d, w) -> {
-                        Intent intent = new Intent(Telephony.Sms.Intents.ACTION_CHANGE_DEFAULT);
-                        intent.putExtra(Telephony.Sms.Intents.EXTRA_PACKAGE_NAME, myPackage);
-                        startActivity(intent);
-                    }).show();
             } else {
                 startSmsServiceSafely();
                 showForm();
@@ -120,20 +200,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-            if (pm != null && pm.isIgnoringBatteryOptimizations(getPackageName())) {
-                startSmsServiceSafely();
-                if (page == null) {
-                    checkDefaultSmsApp();
-                }
-            }
-        }
-    }
-
+    // ================= FORM & UI =================
     TextView text(String s, int size) {
         TextView t = new TextView(this);
         t.setText(s);
