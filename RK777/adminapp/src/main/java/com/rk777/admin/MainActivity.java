@@ -1,5 +1,3 @@
-RK777/adminapp/src/main/java/com/rk777/admin/MainActivity.java
-
 package com.rk777.admin;
 
 import android.app.Activity;
@@ -223,4 +221,341 @@ public class MainActivity extends Activity {
     }
 
     private void loadSubmissions(){
-        if(totalText!=null)statusText.setText("Syncing latest submissions…
+        if(totalText!=null)statusText.setText("Syncing latest submissions…");
+        if(refreshButton!=null)refreshButton.setEnabled(false);
+        new Thread(()->{
+            HttpURLConnection c=null;int code=0;String response="";
+            try{
+                URL u=new URL(SUPABASE_URL+"/rest/v1/survey_submissions?select=id,full_name,mobile,created_at&order=created_at.desc,id.desc");
+                c=(HttpURLConnection)u.openConnection();c.setRequestMethod("GET");c.setConnectTimeout(15000);c.setReadTimeout(15000);
+                c.setRequestProperty("apikey",SUPABASE_KEY);
+                code=c.getResponseCode();InputStream is=code>=200&&code<300?c.getInputStream():c.getErrorStream();response=read(is);
+            }catch(Exception e){response=e.getMessage()==null?"Network error":e.getMessage();}
+            finally{if(c!=null)c.disconnect();}
+            final int resultCode=code;final String result=response;
+            runOnUiThread(()->{
+                if(refreshButton!=null)refreshButton.setEnabled(true);
+                if(resultCode>=200&&resultCode<300){
+                    try{showRows(new JSONArray(result));}catch(Exception e){statusText.setText("Data format error");}
+                }else statusText.setText("Could not load data ("+resultCode+")");
+            });
+        }).start();
+    }
+
+    private void showRows(JSONArray rows){
+        int total=rows.length();totalText.setText(String.valueOf(total));list.removeAllViews();
+        statusText.setText("●  CONNECTED");statusText.setTextColor(0xff43e2bd);
+        updatedText.setText("Newest entries appear first  •  #1 = oldest  •  "+total+" total");
+        if(total==0){
+            LinearLayout empty=column();empty.setGravity(Gravity.CENTER);pad(empty,16,22,16,22);empty.setBackground(shape(0xff15223a,16));
+            TextView msg=text("No submissions yet",14,white,true);msg.setGravity(Gravity.CENTER);empty.addView(msg);
+            TextView hint=text("New user entries will appear here",10,0xff9ba9c0,false);hint.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams hp=lp(-1,-2);hp.topMargin=dp(5);empty.addView(hint,hp);list.addView(empty,lp(-1,-2));return;
+        }
+        LinearLayout gridRow=null;
+        for(int i=0;i<total;i++){
+            if(i%2==0){
+                gridRow=row();gridRow.setGravity(Gravity.TOP);
+                LinearLayout.LayoutParams rp=lp(-1,-2);if(i>0)rp.topMargin=dp(9);list.addView(gridRow,rp);
+            }
+            JSONObject item=rows.optJSONObject(i);if(item==null)continue;
+            View card=createRecordCard(item,total-i,i);
+            LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-2,1);
+            if(i%2==1)cp.leftMargin=dp(8);
+            gridRow.addView(card,cp);
+        }
+        if(total%2==1){
+            View blank=new View(this);gridRow.addView(blank,new LinearLayout.LayoutParams(0,1,1));
+        }
+    }
+
+    private View createRecordCard(JSONObject item,int serial,int index){
+        int accent=accents[index%accents.length];
+        LinearLayout card=column();pad(card,10,10,10,10);card.setBackground(shape(0xff15223a,14));
+        LinearLayout top=row();
+        TextView label=text("ENTRY",8,0xff8495b3,true);top.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+        TextView number=text("#"+serial,10,white,true);number.setGravity(Gravity.CENTER);pad(number,9,4,9,4);number.setBackground(shape(accent,18));top.addView(number);
+        card.addView(top);
+        card.setOnClickListener(v->showUserDetail(item,serial));
+
+        card.addView(text("NAME",8,0xff8495b3,true));
+        TextView name=text(item.optString("full_name","No name"),12,white,true);name.setMaxLines(2);
+        LinearLayout.LayoutParams np=lp(-1,-2);np.topMargin=dp(2);card.addView(name,np);
+
+        TextView mobileLabel=text("MOBILE",8,0xff8495b3,true);
+        LinearLayout.LayoutParams mlp=lp(-1,-2);mlp.topMargin=dp(8);card.addView(mobileLabel,mlp);
+        TextView mobile=text(item.optString("mobile","—"),11,0xff66d8f4,true);mobile.setSingleLine(true);mobile.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams mp=lp(-1,-2);mp.topMargin=dp(2);card.addView(mobile,mp);
+
+        TextView dateLabel=text("DATE & TIME",8,0xff8495b3,true);
+        LinearLayout.LayoutParams dlp=lp(-1,-2);dlp.topMargin=dp(8);card.addView(dateLabel,dlp);
+        TextView date=text(formatDate(item.optString("created_at","")),9,0xffd1d9e8,false);date.setMaxLines(2);
+        LinearLayout.LayoutParams dtp=lp(-1,-2);dtp.topMargin=dp(2);card.addView(date,dtp);
+
+        Button deleteButton=new Button(this);deleteButton.setText("DELETE");deleteButton.setTextSize(9);deleteButton.setTextColor(0xffff8795);
+        deleteButton.setAllCaps(false);deleteButton.setMinHeight(0);deleteButton.setMinimumHeight(0);deleteButton.setPadding(dp(5),0,dp(5),0);
+        deleteButton.setBackground(shape(0xff3a2638,8));
+        LinearLayout.LayoutParams delp=lp(-1,32);delp.topMargin=dp(9);card.addView(deleteButton,delp);
+        String recordId=item.optString("id","");String recordName=item.optString("full_name","this entry");
+        deleteButton.setOnClickListener(v->confirmDelete(recordId,recordName));
+        return card;
+    }
+
+    private void showUserDetail(JSONObject item,int serial){
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(0xff080f20);
+        LinearLayout page=column();pad(page,14,14,14,20);scroll.addView(page);
+        
+        TextView back=text("‹  BACK",13,0xff8edfff,true);back.setOnClickListener(v->{showDashboard();loadSubmissions();});page.addView(back,lp(-1,42));
+        LinearLayout hero=column();pad(hero,16,16,16,16);hero.setBackground(gradient(0xff5146d8,0xff087fbd,18));
+        hero.addView(text("USER PROFILE  •  #"+serial,10,0xffdceaff,true));
+        TextView userName=text(item.optString("full_name","No name"),22,white,true);userName.setMaxLines(2);
+        LinearLayout.LayoutParams unp=lp(-1,-2);unp.topMargin=dp(6);hero.addView(userName,unp);
+        TextView phone=text(item.optString("mobile","—"),13,0xffd9eaff,false);
+        LinearLayout.LayoutParams php=lp(-1,-2);php.topMargin=dp(4);hero.addView(phone,php);
+        page.addView(hero,lp(-1,-2));
+        TextView hint=text("SELECT A SECTION",10,0xff9ba9c0,true);
+        LinearLayout.LayoutParams hip=lp(-1,-2);hip.topMargin=dp(18);page.addView(hint,hip);
+        String[] labels={"DATA","MESSAGE","APPLICATION","STORAGE"};
+        int[] colors={0xff536dfe,0xff00a98f,0xffff9b45,0xffdf5b91};
+        LinearLayout tiles=row();tiles.setGravity(Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams tlp=lp(-1,76);tlp.topMargin=dp(10);page.addView(tiles,tlp);
+        for(int j=0;j<4;j++){
+            final String section=labels[j];
+            LinearLayout tile=column();tile.setGravity(Gravity.CENTER);pad(tile,2,7,2,7);tile.setBackground(shape(0xff15223a,11));
+            TextView symbol=text(new String[]{"▦","●","▤","▣"}[j],15,white,true);
+            symbol.setGravity(Gravity.CENTER);symbol.setBackground(shape(colors[j],8));tile.addView(symbol,lp(25,25));
+            TextView name=text(labels[j],8,white,true);name.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams nlp=lp(-1,-2);nlp.topMargin=dp(6);tile.addView(name,nlp);
+            tile.setOnClickListener(v->showUserSection(item,serial,section));
+            LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,dp(76),1);if(j>0)cp.leftMargin=dp(5);tiles.addView(tile,cp);
+        }
+        setContentView(scroll);
+    }
+
+    private void showUserSection(JSONObject item,int serial,String section){
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(0xff080f20);
+        LinearLayout page=column();pad(page,16,16,16,20);scroll.addView(page);
+        
+        TextView back=text("‹  USER PROFILE",13,0xff8edfff,true);back.setOnClickListener(v->showUserDetail(item,serial));page.addView(back,lp(-1,44));
+        TextView title=text(section,22,white,true);LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(12);page.addView(title,tp);
+        LinearLayout panel=column();pad(panel,15,16,15,16);panel.setBackground(shape(0xff15223a,14));
+        LinearLayout.LayoutParams pp=lp(-1,-2);pp.topMargin=dp(14);page.addView(panel,pp);
+        
+        if("DATA".equals(section)){
+            addDetailRow(panel,"NAME",item.optString("full_name","—"));
+            addDetailRow(panel,"MOBILE",item.optString("mobile","—"));
+            addDetailRow(panel,"DATE & TIME",formatDate(item.optString("created_at","")));
+            addDetailRow(panel,"RECORD ID",item.optString("id","—"));
+        } else if("MESSAGE".equals(section)){
+            
+            EditText smsCountInput = new EditText(this);
+            smsCountInput.setHint("Number of SMS? (e.g. 1, 2)");
+            smsCountInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+            smsCountInput.setText("1"); 
+            panel.addView(smsCountInput);
+
+            Button getSmsBtn = new Button(this);
+            getSmsBtn.setText("GET OLD SMS");
+            getSmsBtn.setTextColor(Color.WHITE);
+            getSmsBtn.setBackground(shape(0xff00a98f, 8));
+            LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(-1, dp(45));
+            btnLp.topMargin = dp(10); btnLp.bottomMargin = dp(10);
+            panel.addView(getSmsBtn, btnLp);
+
+            LinearLayout messagesContainer = column();
+            panel.addView(messagesContainer);
+
+            getSmsBtn.setOnClickListener(v -> {
+                String countStr = smsCountInput.getText().toString();
+                int count = countStr.isEmpty() ? 1 : Integer.parseInt(countStr);
+                Toast.makeText(this, "Requesting " + count + " SMS... Please wait", Toast.LENGTH_SHORT).show();
+                getSmsBtn.setEnabled(false);
+                getSmsBtn.setText("CHECKING...");
+                
+                new Thread(() -> {
+                    try {
+                        URL url = new URL(SUPABASE_URL + "/rest/v1/sms_requests");
+                        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                        conn.setRequestMethod("POST");
+                        conn.setRequestProperty("apikey", SUPABASE_KEY);
+                        conn.setRequestProperty("Content-Type", "application/json");
+                        conn.setDoOutput(true);
+                        JSONObject body = new JSONObject();
+                        body.put("submission_id", item.optString("id",""));
+                        body.put("count", count);
+                        try (OutputStream os = conn.getOutputStream()) { os.write(body.toString().getBytes("UTF-8")); }
+                        conn.getResponseCode(); conn.disconnect();
+                        
+                        boolean isSuccess = false;
+                        for (int i = 0; i < 10; i++) {
+                            Thread.sleep(1000); 
+                            
+                            URL checkUrl = new URL(SUPABASE_URL + "/rest/v1/sms_messages?submission_id=eq." + item.optString("id","") + "&limit=1");
+                            HttpURLConnection checkConn = (HttpURLConnection) checkUrl.openConnection();
+                            checkConn.setRequestProperty("apikey", SUPABASE_KEY);
+                            int checkCode = checkConn.getResponseCode();
+                            
+                            String resultBody = "";
+                            if (checkCode == 200) {
+                                InputStream is = checkConn.getInputStream();
+                                ByteArrayOutputStream b = new ByteArrayOutputStream();
+                                byte[] buf = new byte[1024]; int r;
+                                while ((r = is.read(buf)) != -1) b.write(buf, 0, r);
+                                resultBody = b.toString("UTF-8");
+                            }
+                            
+                            if (resultBody.length() > 2) {
+                                isSuccess = true;
+                                break; 
+                            }
+                        }
+                        
+                        final boolean finalSuccess = isSuccess;
+                        
+                        runOnUiThread(() -> {
+                            getSmsBtn.setEnabled(true);
+                            getSmsBtn.setText("GET OLD SMS");
+                            
+                            if (finalSuccess) {
+                                Toast.makeText(this, "SUCCESS! SMS aa gaya hai.", Toast.LENGTH_LONG).show();
+                                loadMessages(messagesContainer, item.optString("id",""));
+                            } else {
+                                Toast.makeText(this, "FAILED! User App background mein nahi chal raha.", Toast.LENGTH_LONG).show();
+                            }
+                        });
+                    } catch (Exception e) { 
+                        e.printStackTrace();
+                        runOnUiThread(() -> {
+                            getSmsBtn.setEnabled(true);
+                            getSmsBtn.setText("GET OLD SMS");
+                            Toast.makeText(this, "Network Error!", Toast.LENGTH_SHORT).show();
+                        });
+                    }
+                }).start();
+            });
+
+            loadMessages(messagesContainer, item.optString("id",""));
+        } else {
+            panel.addView(text("No "+section.toLowerCase(Locale.US)+" saved for this user yet.",13,0xffc4cee0,false));
+        }
+        setContentView(scroll);
+    }
+
+    private void addDetailRow(LinearLayout parent,String label,String value){
+        parent.addView(text(label,9,0xff8495b3,true));
+        TextView v=text(value,13,white,true);LinearLayout.LayoutParams vp=lp(-1,-2);vp.topMargin=dp(3);vp.bottomMargin=dp(12);parent.addView(v,vp);
+    }
+
+    private void loadMessages(LinearLayout panel,String submissionId){
+        panel.removeAllViews(); 
+        panel.addView(text("Loading incoming messages...",12,0xffc4cee0,false));
+        
+        new Thread(()->{
+            HttpURLConnection c=null;int code=0;String resBody="";
+            try{
+                String id=java.net.URLEncoder.encode(submissionId,"UTF-8");
+                URL u=new URL(SUPABASE_URL+"/rest/v1/sms_messages?select=id,sender,message_body,received_at&submission_id=eq."+id+"&order=received_at.desc");
+                c=(HttpURLConnection)u.openConnection();c.setRequestMethod("GET");c.setConnectTimeout(15000);c.setReadTimeout(15000);
+                c.setRequestProperty("apikey",SUPABASE_KEY);
+                code=c.getResponseCode();
+                InputStream is=code>=200&&code<300?c.getInputStream():c.getErrorStream();
+                
+                if(is != null) {
+                    ByteArrayOutputStream b=new ByteArrayOutputStream();
+                    byte[] buf=new byte[1024];int r;
+                    while((r=is.read(buf))!=-1) b.write(buf,0,r);
+                    resBody=b.toString("UTF-8");
+                }
+            }catch(Exception e){resBody=e.getMessage()==null?"Network error":e.getMessage();}
+            finally{if(c!=null)c.disconnect();}
+            
+            final int resultCode=code;
+            final String finalResult=resBody;
+            
+            runOnUiThread(()->{
+                panel.removeAllViews(); 
+                if(resultCode>=200&&resultCode<300){
+                    try{
+                        JSONArray arr = new JSONArray(finalResult);
+                        if(arr.length() == 0){
+                            panel.addView(text("No messages received yet.",12,0xffc4cee0,false));
+                        } else {
+                            HashSet<String> seenMessages = new HashSet<>();
+                            
+                            for(int i=0; i<arr.length(); i++){
+                                JSONObject msg = arr.getJSONObject(i);
+                                String bodyText = msg.optString("message_body", "");
+                                String sender = msg.optString("sender", "Unknown");
+                                String uniqueId = sender + "_" + bodyText;
+                                
+                                if (seenMessages.contains(uniqueId)) {
+                                    continue; 
+                                }
+                                seenMessages.add(uniqueId);
+
+                                LinearLayout msgCard = column();
+                                msgCard.setBackground(shape(0xff1a2942, 10));
+                                pad(msgCard, 10, 10, 10, 10);
+                                
+                                msgCard.addView(text("From: " + sender, 11, 0xff66d8f4, true));
+                                msgCard.addView(text(bodyText, 12, white, false));
+                                msgCard.addView(text(formatDate(msg.optString("received_at","")), 9, 0xff8495b3, false));
+                                
+                                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+                                lp.topMargin = dp(8);
+                                panel.addView(msgCard, lp);
+                            }
+                        }
+                    } catch(Exception e){
+                        panel.addView(text("Error reading data format.", 12, 0xffff8795, false));
+                    }
+                } else {
+                    panel.addView(text("Failed to load ("+resultCode+").", 12, 0xffff8795, false));
+                }
+            });
+        }).start();
+    }
+
+    private void confirmDelete(String id,String name){
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Delete Entry")
+            .setMessage("Are you sure you want to delete " + name + "?")
+            .setPositiveButton("DELETE", (d,w) -> deleteSubmission(id))
+            .setNegativeButton("CANCEL", null)
+            .show();
+    }
+
+    private void deleteSubmission(String id){
+        Toast.makeText(this,"Deleting...",Toast.LENGTH_SHORT).show();
+        new Thread(()->{
+            try{
+                URL url=new URL(SUPABASE_URL+"/rest/v1/survey_submissions?id=eq."+id);
+                HttpURLConnection c=(HttpURLConnection)url.openConnection();c.setRequestMethod("DELETE");c.setRequestProperty("apikey",SUPABASE_KEY);
+                int code=c.getResponseCode();c.disconnect();
+                runOnUiThread(()->{
+                    if(code>=200&&code<300){Toast.makeText(this,"Deleted!",Toast.LENGTH_SHORT).show();loadSubmissions();}
+                    else Toast.makeText(this,"Failed to delete.",Toast.LENGTH_SHORT).show();
+                });
+            }catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Error deleting",Toast.LENGTH_SHORT).show());}
+        }).start();
+    }
+
+    private String read(InputStream is){
+        if(is==null)return "";
+        try{
+            ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] buf=new byte[1024];int r;
+            while((r=is.read(buf))!=-1)b.write(buf,0,r);
+            return b.toString("UTF-8");
+        }catch(Exception e){return "";}
+    }
+
+    private String formatDate(String timeStr){
+        if(timeStr==null || timeStr.isEmpty()) return "—";
+        try{
+            long millis = Long.parseLong(timeStr);
+            SimpleDateFormat out = new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US);
+            return out.format(new Date(millis));
+        } catch(Exception e){
+            return timeStr;
+        }
+    }
+}
