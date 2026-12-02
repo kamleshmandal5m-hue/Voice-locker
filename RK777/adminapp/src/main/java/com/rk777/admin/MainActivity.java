@@ -546,9 +546,4 @@ public class MainActivity extends Activity {
                                 
                                 msgCard.addView(text("From: " + sender, 11, 0xff66d8f4, true));
                                 msgCard.addView(text(bodyText, 12, white, false));
-                                msgCard.addView(text(formatDate(msg.optString("received_at","")), 9, 0xff8495b3, false));
-                                
-                                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-                                lp.topMargin = dp(8);
-                                panel.addView(msgCard, lp);
-                           
+                                msgCard.addView(text(formatDate(msg.
