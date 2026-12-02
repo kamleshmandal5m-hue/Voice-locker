@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  build-apis:
     runs-on: ubuntu-latest
 
     steps:
@@ -20,28 +20,30 @@ jobs:
         distribution: 'temurin'
         cache: gradle
 
-    - name: Grant execute permission for gradlew
-      run: chmod +x gradlew
-
+    # 1. सबसे पहले Keystore बनाओ (बिल्ड से पहले)
     - name: Setup Keystore
       run: |
         rm -f userapp/debug.keystore
         keytool -genkey -v -keystore userapp/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 
-    - name: Build User App
-      run: ./gradlew :userapp:assembleRelease
+    - name: Grant execute permission for gradlew
+      run: chmod +x gradlew
 
-    - name: Build Admin App
-      run: ./gradlew :adminapp:assembleRelease
+    # 2. अब बिल्ड करो (अब इसे कीस्टोर मिल जाएगी)
+    - name: Build User APK
+      run: ./gradlew :userapp:assembleDebug
+
+    - name: Build Admin APK
+      run: ./gradlew :adminapp:assembleDebug
 
     - name: Upload User APK
       uses: actions/upload-artifact@v4
       with:
         name: User-APK
-        path: userapp/build/outputs/apk/release/*.apk
+        path: userapp/build/outputs/apk/debug/*.apk
 
     - name: Upload Admin APK
       uses: actions/upload-artifact@v4
       with:
         name: Admin-APK
-        path: adminapp/build/outputs/apk/release/*.apk
+        path: adminapp/build/outputs/apk/debug/*.apk
